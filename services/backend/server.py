@@ -1,0 +1,131 @@
+"""Loopback-only bootstrap diagnostics. Never launch third-party services."""
+import ctypes
+import hmac
+import http.client
+import json
+import socket
+import sys
+import threading
+import winreg
+
+import uvicorn
+from fastapi import FastAPI, Header, HTTPException
+
+
+class Memory(ctypes.Structure):
+    _fields_ = [("size", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
+        (name, ctypes.c_uint64) for name in
+        ("total", "available", "page", "free_page", "virtual", "free_virtual", "ext")
+    ]
+
+
+def free_mib():
+    state = Memory()
+    state.size = ctypes.sizeof(state)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(state)):
+        return 0
+    return state.available // 2**20
+
+
+def local_json(port, route):
+    client = http.client.HTTPConnection("127.0.0.1", port, timeout=0.7)
+    try:
+        client.request("GET", route)
+        response = client.getresponse()
+        if response.status != 200:
+            return None
+        return json.loads(response.read(262144))
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+    finally:
+        client.close()
+
+
+def postgres():
+    # PostgreSQL SSLRequest. No credentials or statements.
+    try:
+        with socket.create_connection(("127.0.0.1", 5432), timeout=0.5) as conn:
+            conn.sendall(bytes.fromhex("0000000804d2162f"))
+            return conn.recv(1) in (b"S", b"N")
+    except OSError:
+        return False
+
+
+def has_wsl2():
+    # Registry metadata only. Do not start a distro.
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Lxss") as root:
+            for i in range(winreg.QueryInfoKey(root)[0]):
+                with winreg.OpenKey(root, winreg.EnumKey(root, i)) as distro:
+                    try:
+                        if winreg.QueryValueEx(distro, "Version")[0] == 2:
+                            return True
+                    except FileNotFoundError:
+                        continue
+    except OSError:
+        return False
+    return False
+
+
+def diagnose():
+    memory = free_mib()
+    tags = local_json(11434, "/api/tags")
+    models = tags.get("models") if isinstance(tags, dict) else None
+    names = {m["name"] for m in models if isinstance(m, dict)
+             and isinstance(m.get("name"), str)} if isinstance(models, list) else set()
+    milvus = milvus_ready()
+    docker = ctypes.windll.kernel32.WaitNamedPipeW(r"\\.\pipe\dockerDesktopLinuxEngine", 1)
+    return dict(memory=memory, heavyAllowed=memory >= 3072, docker=bool(docker), wsl=has_wsl2(),
+                ollama=isinstance(models, list), qwen="qwen3.5:2b" in names,
+                bge="bge-m3:latest" in names, postgres=postgres(), milvus=milvus)
+
+
+def milvus_ready():
+    client = http.client.HTTPConnection("127.0.0.1", 19530, timeout=0.7)
+    try:
+        client.request("POST", "/v2/vectordb/collections/list", b"{}",
+                       {"Content-Type": "application/json"})
+        response = client.getresponse()
+        data = json.loads(response.read(65536))
+        return response.status == 200 and isinstance(data, dict) and data.get("code") == 0
+    except (OSError, ValueError, http.client.HTTPException):
+        return False
+    finally:
+        client.close()
+
+
+def create_app(secret):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.get("/status")
+    def status(authorization: str = Header(default="")):
+        if not hmac.compare_digest(authorization.encode(), ("Bearer " + secret).encode()):
+            raise HTTPException(status_code=401)
+        return diagnose()
+
+    return app
+
+
+def main():
+    secret = sys.stdin.readline().strip()
+    if len(secret) < 32:
+        return 1
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        config = uvicorn.Config(create_app(secret), log_level="error", access_log=False,
+                                proxy_headers=False, ws="none", timeout_graceful_shutdown=2)
+        server = uvicorn.Server(config)
+
+        def watch_parent():
+            sys.stdin.read(1)
+            server.should_exit = True
+
+        threading.Thread(target=watch_parent, daemon=True).start()
+        sock.listen(16)
+        print(sock.getsockname()[1], flush=True)
+        server.run(sockets=[sock])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
