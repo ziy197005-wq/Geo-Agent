@@ -1,5 +1,6 @@
 """Run from the repository root in the isolated Windows build environment."""
 import math
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -22,6 +23,8 @@ def icon(n):
 
 
 def prepare():
+    native = Path(sys.prefix) / "Library/bin"
+    os.environ["PATH"] = str(native) + os.pathsep + os.environ["PATH"]
     root = Path("apps/desktop/src-tauri")
     (root/"icons").mkdir(exist_ok=True)
     (root/"binaries").mkdir(exist_ok=True)
@@ -37,6 +40,7 @@ def prepare():
     subprocess.run([sys.executable, "-I", "-m", "PyInstaller", "--onefile", "--noconfirm",
                     "--log-level", "WARN", "--name", "georag-api-x86_64-pc-windows-msvc",
                     "--distpath", str(root/"binaries"), "--hidden-import", "uvicorn.logging",
+                    "--paths", "services/backend", "--add-binary", str(native / "libexpat.dll") + ";.",
                     "services/backend/server.py"], check=True)
 
 

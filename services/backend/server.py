@@ -7,9 +7,15 @@ import socket
 import sys
 import threading
 import winreg
+from pathlib import Path
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException
+
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from library import Library
 
 
 class Memory(ctypes.Structure):
@@ -96,7 +102,31 @@ def milvus_ready():
 
 
 def create_app(secret):
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    library = Library()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        library.close()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    @app.post("/library")
+    def manage(body: dict, authorization: str = Header(default="")):
+        if not hmac.compare_digest(authorization.encode(), ("Bearer " + secret).encode()):
+            raise HTTPException(status_code=401)
+        try:
+            action = body["action"]
+            if action == "close":
+                library.close()
+                return {}
+            if (not library.cluster or action in ("preview","restore","backup","commit","resplit","version")) and free_mib() < 3072:
+                return {"error": "可用内存低于 3 GiB，已暂停，请释放资源后重试"}
+            return library.command(Path(body["root"]), action, body["args"], body.get("selected"))
+        except ValueError as error:
+            return {"error": str(error) if type(error) is ValueError else "文件格式或编码异常"}
+        except Exception:
+            return {"error": "操作未完成，请检查文件格式、可用空间、目录权限或数据库状态"}
 
     @app.get("/status")
     def status(authorization: str = Header(default="")):
