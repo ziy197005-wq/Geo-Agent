@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -51,6 +52,8 @@ class Tests(unittest.TestCase):
                     self.assertNotIn(secret, str(payload))
                     print(payload)
                 client.close()
+            if "GEORAG_LIBRARY_TEST" in os.environ:
+                self.exercise_api(port, secret)
             proc.stdin.close()
             self.assertEqual(proc.wait(timeout=10), 0)
         finally:
@@ -59,6 +62,30 @@ class Tests(unittest.TestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
+
+    def exercise_api(self, port, secret):
+        from test_library import workspace
+        with tempfile.TemporaryDirectory() as temp:
+            root = workspace(Path(temp)/"library")
+            def request(action, **args):
+                client = http.client.HTTPConnection("127.0.0.1", port, timeout=65)
+                data = dict(action=action, root=str(root), args=args, selected=str(root/"demo.txt"))
+                client.request("POST", "/library", json.dumps(data),
+                               {"Authorization":"Bearer "+secret, "Content-Type":"application/json"})
+                response = client.getresponse()
+                result = json.loads(response.read())
+                client.close()
+                self.assertEqual(response.status, 200)
+                self.assertNotIn("error",result)
+                return result
+            try:
+                kb = request("create",name="模拟测试",note="")["current"]
+                (root/"demo.txt").write_text("合成案例"*100, encoding="utf8")
+                opts = dict(size=128,overlap=16,parent=0)
+                key = request("preview",kb=kb,options=opts)["key"]
+                self.assertEqual(len(request("commit",kb=kb,key=key,options=opts)["files"]),1)
+            finally:
+                request("close")
 
 
 if __name__ == "__main__":

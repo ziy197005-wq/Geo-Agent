@@ -1,6 +1,6 @@
 {
   "productName": "GeoRAG Desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "org.georag.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -23,6 +23,10 @@
   },
   "bundle": {
     "active": true,
+    "resources": {
+      "../node_modules/@embedded-postgres/windows-x64/native/": "postgres/",
+      "../node_modules/@embedded-postgres/windows-x64/LICENSE.md": "postgres/LICENSE.md"
+    },
     "targets": [
       "nsis"
     ],

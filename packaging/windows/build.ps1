@@ -32,6 +32,15 @@ try {
     cargo test --manifest-path src-tauri/Cargo.toml --release --locked
     Assert-ResourceBudget
     cargo build --manifest-path src-tauri/Cargo.toml --release --locked
+    Assert-ResourceBudget
+    $env:GEORAG_LIBRARY_TEST = '1'
+    $env:GEORAG_TEST_EXE = (Resolve-Path src-tauri/target/release/georag-api.exe).Path
+    try {
+        python -I -m unittest discover -s ../../services/backend -p test_server.py -v
+    } finally {
+        Remove-Item Env:GEORAG_TEST_EXE
+        Remove-Item Env:GEORAG_LIBRARY_TEST
+    }
     npm.cmd run tauri -- bundle --bundles nsis
 } finally {
     Pop-Location

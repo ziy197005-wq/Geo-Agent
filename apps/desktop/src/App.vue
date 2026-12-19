@@ -2,6 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
+import Library from './Library.vue'
+
+const libraryOpen = ref(false)
 
 interface Status {
   memory: number; heavyAllowed: boolean; ollama: boolean; qwen: boolean
@@ -26,7 +29,7 @@ const rows = computed(() => {
     ['Ollama', '本地模型服务', s.ollama, s.ollama ? '已连接' : '未连接'],
     ['本地模型', 'Qwen3.5 2B  /  BGE-M3', s.qwen && s.bge,
      !s.ollama ? '待检查' : [s.qwen,s.bge].filter(Boolean).length + ' / 2 已安装'],
-    ['PostgreSQL', '关系数据库 · 5432', s.postgres, s.postgres ? '有响应' : '未连接'],
+    ['PostgreSQL', '内置知识库数据库', true, '按需启动'],
     ['Milvus', '向量数据库 · 19530', s.milvus, s.milvus ? '已连接' : '未连接']
   ] as const
 })
@@ -68,7 +71,8 @@ onMounted(() => refresh(true))
 </script>
 
 <template>
-  <main>
+  <Library v-if="libraryOpen" @exit="libraryOpen=false;refresh()" />
+  <main v-else>
     <aside>
       <div class="brand">
         <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
@@ -91,7 +95,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　0.1.0</small>
+      <small>GeoRAG Desktop　0.2.0</small>
     </aside>
     <section>
       <header><h1>{{ labels[step] }}</h1>
@@ -116,6 +120,7 @@ onMounted(() => refresh(true))
             <b :class="{ok:row[2]}">{{ row[3] }}</b>
           </div>
           <p v-if="status && step===0">模型和数据库可稍后连接，不影响数据目录初始化。</p>
+          <p v-if="step===2">打开知识库时启动本机数据库，无需启动 Docker。</p>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
@@ -126,6 +131,7 @@ onMounted(() => refresh(true))
           {{ config?.configured ? '返回工作区' : '下一步' }}
         </ElButton>
         <ElButton v-if="step===1" type="primary" :loading="busy" @click="save">确认并初始化</ElButton>
+        <ElButton v-if="step===2" type="primary" :disabled="busy || !config?.valid" @click="libraryOpen=true">打开知识库</ElButton>
       </footer>
     </section>
   </main>

@@ -25,7 +25,7 @@ struct Backend {
 impl Drop for Backend {
     fn drop(&mut self) {
         self.child.stdin.take();
-        for _ in 0..20 {
+        for _ in 0..80 {
             if matches!(self.child.try_wait(), Ok(Some(_))) {
                 return;
             }
@@ -74,15 +74,25 @@ impl Backend {
         Ok(api)
     }
 
-    fn status(&self) -> Result<Value> {
+    fn request(&self, payload: Option<Value>) -> Result<Value> {
         let mut conn =
             TcpStream::connect_timeout(&([127, 0, 0, 1], self.port).into(), Duration::from_secs(2))
                 .map_err(err)?;
-        conn.set_read_timeout(Some(Duration::from_secs(8)))
-            .map_err(err)?;
-        write!(conn, "GET /status HTTP/1.0\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n", self.token).map_err(err)?;
+        conn.set_read_timeout(Some(Duration::from_secs(if payload.is_some() {
+            150
+        } else {
+            8
+        })))
+        .map_err(err)?;
+        let (route, body) = match payload {
+            None => ("GET /status", String::new()),
+            Some(data) => ("POST /library", data.to_string()),
+        };
+        write!(conn, "{route} HTTP/1.0\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", self.token, body.len()).map_err(err)?;
         let mut reply = String::new();
-        conn.take(16384).read_to_string(&mut reply).map_err(err)?;
+        conn.take(8 * 1024 * 1024)
+            .read_to_string(&mut reply)
+            .map_err(err)?;
         let (head, body) = reply.split_once("\r\n\r\n").ok_or("服务响应不完整")?;
         if !head.starts_with("HTTP/1.1 200 ") && !head.starts_with("HTTP/1.0 200 ") {
             return Err("本地服务拒绝请求".into());
@@ -106,11 +116,48 @@ async fn probe(app: tauri::AppHandle) -> Result<Value> {
         if api.is_none() {
             *api = Some(Backend::start()?);
         }
-        let result = api.as_ref().unwrap().status();
+        let result = api.as_ref().unwrap().request(None);
         if result.is_err() {
             *api = None;
         }
         result
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+async fn library(app: tauri::AppHandle, action: String, args: Value) -> Result<Value> {
+    let selected = if action == "preview" || action == "restore" {
+        let dialog = rfd::AsyncFileDialog::new();
+        let dialog = if action == "restore" {
+            dialog.add_filter("GeoRAG 备份", &["grb"])
+        } else {
+            dialog.add_filter("研究资料", &["pdf", "docx", "txt", "md", "markdown"])
+        };
+        let Some(file) = dialog.pick_file().await else {
+            return Ok(json!({"cancelled":true}));
+        };
+        local_drive(file.path())?;
+        Some(file.path().to_owned())
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Desktop>();
+        let root = data_path(&state.config)?;
+        local_drive(&root)?;
+        let mut api = state.api.lock().map_err(err)?;
+        if api.is_none() {
+            *api = Some(Backend::start()?);
+        }
+        let reply = api.as_ref().unwrap().request(Some(json!({
+            "root":root,"action":action,"args":args,"selected":selected
+        })))?;
+        if let Some(message) = reply["error"].as_str() {
+            return Err(message.to_string());
+        }
+        Ok(reply)
     })
     .await
     .map_err(err)?
@@ -258,7 +305,9 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![settings, choose, save, probe])
+        .invoke_handler(tauri::generate_handler![
+            settings, choose, save, probe, library
+        ])
         .build(tauri::generate_context!())
         .expect("无法启动，检查是否已打开 GeoRAG 或目录不可写")
         .run(|app, event| {

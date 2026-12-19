@@ -13,6 +13,17 @@ data/
 originals/
 exports/
 backups/
+postgres17/
+*.grb
+credential
+data.path
+*.doc
+*.pptx
+*.xlsx
+*.csv
+*.sql
+*.tar*
+*.7z
 volumes/
 models/
 *.sql.gz
