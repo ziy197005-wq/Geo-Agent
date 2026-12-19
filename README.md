@@ -1,0 +1,33 @@
+# GeoRAG Desktop
+
+面向地理信息科学的单机 Windows 桌面应用。0.1.0 候选版只提供首次初始化、本地依赖诊断和工作区状态页。尚不提供资料入库、检索或报告生成。
+
+## 在 Windows x64 上试用
+
+需要已安装的 WebView2 Runtime。启动 GeoRAG Desktop，检查结果反映当前状态。允许模型或数据库暂时离线。检查不会拉起 Docker、WSL 发行版和 Ollama，不会加载模型。选定本地固定磁盘上的空文件夹，确认后才会建立目录。避免同步盘和源码目录。再次打开时直接显示工作区。
+
+用户配置保存在本机应用数据目录下的 org.georag.desktop/data.path。资料根中的 .georag-root 用于识别已初始化目录。找不到原存储时先检查磁盘和权限，请勿直接删除配置。当前版本没有数据迁移功能。当前用户安装包不包含模型或数据库，依赖 WebView2 预置。无代码签名，仅供内部测试。
+
+## 从源码构建
+
+使用 Windows 上的 PowerShell 7.3+、MSVC C++ 工具与 Windows SDK、Rust stable MSVC 及 rustfmt、Node 24、Conda。构建阶段访问依赖源，运行时使用本地静态资源。仓库根目录下依次执行
+
+```powershell
+conda create -n GroRAG python=3.12
+conda activate GroRAG
+$env:PYTHONNOUSERSITE='1'
+python -I -m pip install -r services/backend/requirements.lock
+python -I -m pip check
+Set-Location apps/desktop
+npm.cmd ci --no-audit --no-fund
+Set-Location ../..
+./packaging/windows/build.ps1
+```
+
+已有 GroRAG 时跳过创建步骤。安装包在 apps/desktop/src-tauri/target/release/bundle/nsis。首次打包需获取 NSIS 工具。构建产物、运行数据与私密信息不得提交。
+
+## 协作
+
+从 develop 创建 feature/*、fix/*、docs/*。测试后检查暂存差异和敏感信息，按 Conventional Commits 提交，推送 GitHub 并经 PR 合入 develop。阶段验收后才允许合入 main 并创建 SemVer 标签。禁止强推和改写历史。推送失败记录原因及未同步范围。暂不配置 Gitee。
+
+详见 [第二阶段验证清单](docs/phase-2.md) 和 [变更记录](CHANGELOG.md)。

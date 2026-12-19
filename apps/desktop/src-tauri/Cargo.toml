@@ -1,0 +1,21 @@
+[package]
+name = "georag"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+rfd = "0.15"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+opt-level = 1
+codegen-units = 4
