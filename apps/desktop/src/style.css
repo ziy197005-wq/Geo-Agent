@@ -35,6 +35,8 @@ strong { font-weight:600 }
 .location strong { margin-right:20px }
 code { overflow-wrap:anywhere; font:14px Consolas,"Microsoft YaHei UI",sans-serif }
 .path, footer { justify-content:space-between; gap:16px }
+footer { flex-wrap:wrap; gap:8px }
+footer .el-button + .el-button { margin-left:0 }
 footer .el-button { min-width:110px; height:42px; border-radius:7px; font-size:15px }
 [role=alert] { color:#a62e23; overflow-wrap:anywhere }
 button:focus-visible { outline:3px solid #479b86; outline-offset:3px }

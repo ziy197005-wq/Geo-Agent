@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS cases (
 REVOKE ALL ON cases FROM PUBLIC;
 GRANT SELECT, INSERT ON cases TO sim_writer;
 GRANT UPDATE(note, archived) ON cases TO sim_writer;
+CREATE OR REPLACE VIEW agent_cases AS
+ SELECT id,kind,title,observations,lon,lat,note,xmin::text AS revision,created
+ FROM cases WHERE simulated AND coordinate_source='program' AND NOT archived;
+GRANT SELECT ON agent_cases TO sim_reader;
 """
 
 
@@ -109,19 +113,25 @@ class Simulation:
         try:
             cluster.start()
             password = secrets.token_hex(32)
+            reader = secrets.token_hex(32)
             with cluster.connect() as admin:
                 admin.autocommit = True
                 if not admin.execute("SELECT 1 FROM pg_roles WHERE rolname='sim_writer'").fetchone():
                     admin.execute("CREATE ROLE sim_writer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE")
                 admin.execute(sql.SQL("ALTER ROLE sim_writer PASSWORD {}").format(sql.Literal(password)))
+                if not admin.execute("SELECT 1 FROM pg_roles WHERE rolname='sim_reader'").fetchone():
+                    admin.execute("CREATE ROLE sim_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE")
+                admin.execute(sql.SQL("ALTER ROLE sim_reader PASSWORD {}").format(sql.Literal(reader)))
+                admin.execute("ALTER ROLE sim_reader SET default_transaction_read_only = on")
                 if not admin.execute("SELECT 1 FROM pg_database WHERE datname='georag_sim'").fetchone():
                     admin.execute("CREATE DATABASE georag_sim")
                 admin.execute("REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC")
                 admin.execute("REVOKE CONNECT ON DATABASE georag_sim FROM PUBLIC")
-                admin.execute("GRANT CONNECT ON DATABASE georag_sim TO sim_writer")
+                admin.execute("GRANT CONNECT ON DATABASE georag_sim TO sim_writer, sim_reader")
             with cluster.connect("georag_sim") as db:
                 db.execute(DDL)
             self.password = password
+            self.reader_password = reader
             self.cluster = cluster
         except Exception:
             cluster.close()

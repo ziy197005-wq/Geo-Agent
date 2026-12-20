@@ -17,6 +17,7 @@ if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from library import Library
 from simulation import Simulation
+from agent import LocalAgent
 import local_models
 
 
@@ -106,6 +107,7 @@ def ct_docker_ready():
 def create_app(secret):
     library = Library()
     simulation = Simulation()
+    agent = LocalAgent(free_mib)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -121,6 +123,11 @@ def create_app(secret):
             raise HTTPException(status_code=401)
         try:
             action = body["action"]
+            if action.startswith("agent"):
+                with library.lock:
+                    if library.cluster or simulation.cluster:
+                        raise ValueError("请先退出知识库和模拟案例")
+                    return agent.command(Path(body["root"]), action, body["args"])
             if action.startswith("sim"):
                 with library.lock:
                     if action != "simClose" and (not simulation.cluster or action == "simPreview") and free_mib() < 3072:
