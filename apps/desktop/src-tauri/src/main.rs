@@ -79,9 +79,9 @@ impl Backend {
             TcpStream::connect_timeout(&([127, 0, 0, 1], self.port).into(), Duration::from_secs(2))
                 .map_err(err)?;
         conn.set_read_timeout(Some(Duration::from_secs(if payload.is_some() {
-            150
+            240
         } else {
-            8
+            32
         })))
         .map_err(err)?;
         let (route, body) = match payload {

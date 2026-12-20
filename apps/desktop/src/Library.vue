@@ -5,6 +5,7 @@ import 'element-plus/theme-chalk/el-dialog.css'
 import 'element-plus/theme-chalk/el-overlay.css'
 import 'element-plus/theme-chalk/el-icon.css'
 import { invoke } from '@tauri-apps/api/core'
+import Retrieval from './Retrieval.vue'
 
 interface KB { id:string; name:string; note:string; deleted:boolean }
 interface Options { size:number; overlap:number; parent:number }
@@ -18,6 +19,7 @@ interface Reply extends Partial<Preview> {
 const emit = defineEmits<{exit:[]}>()
 const all = ref<KB[]>([]), docs = ref<Doc[]>([]), current = ref('')
 const busy = ref(false), ready = ref(false), trash = ref(false)
+const searching = ref(false)
 const modal = ref(''), failure = ref(''), notice = ref(''), term = ref('')
 const name = ref(''), note = ref(''), target = ref('')
 const file = ref<Doc>(), history = ref<Version[]>([]), preview = ref<Preview>()
@@ -54,6 +56,7 @@ async function send(action:string, args:Record<string,unknown>={}, done?:(r:Repl
   finally { busy.value=false }
 }
 function select(id:string) {
+  searching.value=false
   current.value=id; trash.value=false; term.value=failure.value=notice.value=''
 }
 function edit(create:boolean) {
@@ -113,17 +116,20 @@ onMounted(()=>send('list'))
           {{ k.name }}
         </button>
       </div>
-      <button :class="{chosen:trash}" :disabled="busy||!ready" @click="trash=true;notice=failure=''">回收站　{{ removed.length+recycled.length }}</button>
-      <button :disabled="busy||!ready" @click="modal='备份与恢复'">备份与恢复</button>
+      <button :class="{chosen:trash}" :disabled="busy||!ready" @click="searching=false;trash=true;notice=failure=''">回收站　{{ removed.length+recycled.length }}</button>
+      <button :disabled="busy||!ready" @click="searching=false;modal='备份与恢复'">备份与恢复</button>
       <button :disabled="busy" @click="leave">‹　返回环境检查</button>
     </nav>
-    <article>
+    <Retrieval v-if="searching && kb" :key="kb.id" :kb="kb" :files="docs.filter(d=>d.kb===current&&!d.deleted)"
+      @busy="busy=$event" @close="searching=false"/>
+    <article v-else>
       <div class="line">
         <h1>{{ trash?'回收站':kb?.name||'知识库' }}</h1>
         <template v-if="!trash&&kb">
           <ElButton :disabled="busy" @click="edit(false)">编辑</ElButton>
           <ElButton :disabled="busy" @click="toggle(kb)">删除</ElButton>
           <ElButton type="primary" :disabled="busy" @click="importDoc()">＋ 导入文档</ElButton>
+          <ElButton type="primary" :disabled="busy" @click="searching=true">检索与问答</ElButton>
         </template>
       </div>
       <p v-if="!trash&&kb?.note" class="note">{{ kb.note }}</p>
@@ -233,6 +239,8 @@ nav button.chosen,nav button:hover{background:#255b55;color:#bef2d9}
 .navlist button{width:100%;margin-bottom:5px}
 article{padding:36px 5%;overflow:auto}
 .line,.links,.params{display:flex;align-items:center;gap:10px}
+.line{flex-wrap:wrap}
+.line h1{min-width:140px}
 .line strong,h1{flex:1}
 h1,strong,p,.note{overflow-wrap:anywhere}
 .line .el-button{margin:0}

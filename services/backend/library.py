@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 
 from cluster import Cluster, protect
 from documents import LIMIT, extract, split
+import retrieval
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS libraries (
@@ -146,6 +147,7 @@ class Library:
                     cluster.start()
                     with cluster.connect() as db:
                         db.execute(SCHEMA)
+                        db.execute(retrieval.SCHEMA)
                 except Exception:
                     cluster.close()
                     raise
@@ -159,6 +161,8 @@ class Library:
                 raise ValueError("名称或关联已存在，请检查回收站或更换名称") from None
 
     def execute(self, db, root, action, a, selected):
+        if action in ("search", "indexState", "indexBatch"):
+            return retrieval.handle(db, action, a)
         kb, doc = a.get("kb"), a.get("doc")
         if action in ("create", "edit"):
             name, note = a["name"].strip(), a["note"].strip()

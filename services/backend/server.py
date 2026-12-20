@@ -16,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from library import Library
+import local_models
 
 
 class Memory(ctypes.Structure):
@@ -81,24 +82,24 @@ def diagnose():
     names = {m["name"] for m in models if isinstance(m, dict)
              and isinstance(m.get("name"), str)} if isinstance(models, list) else set()
     milvus = milvus_ready()
-    docker = ctypes.windll.kernel32.WaitNamedPipeW(r"\\.\pipe\dockerDesktopLinuxEngine", 1)
+    docker = ct_docker_ready()
     return dict(memory=memory, heavyAllowed=memory >= 3072, docker=bool(docker), wsl=has_wsl2(),
                 ollama=isinstance(models, list), qwen="qwen3.5:2b" in names,
                 bge="bge-m3:latest" in names, postgres=postgres(), milvus=milvus)
 
 
 def milvus_ready():
-    client = http.client.HTTPConnection("127.0.0.1", 19530, timeout=0.7)
     try:
-        client.request("POST", "/v2/vectordb/collections/list", b"{}",
-                       {"Content-Type": "application/json"})
-        response = client.getresponse()
-        data = json.loads(response.read(65536))
-        return response.status == 200 and isinstance(data, dict) and data.get("code") == 0
-    except (OSError, ValueError, http.client.HTTPException):
+        if not ct_docker_ready():
+            return False
+        local_models.milvus("collections/list")
+        return True
+    except ValueError:
         return False
-    finally:
-        client.close()
+
+
+def ct_docker_ready():
+    return bool(ctypes.windll.kernel32.WaitNamedPipeW(r"\\.\pipe\dockerDesktopLinuxEngine", 1))
 
 
 def create_app(secret):
@@ -120,6 +121,16 @@ def create_app(secret):
             if action == "close":
                 library.close()
                 return {}
+            if action in ("startVectors", "stopVectors"):
+                if action == "startVectors" and free_mib() < 3072:
+                    return {"error": "启动向量服务需至少 3 GiB 可用内存"}
+                with library.lock:
+                    return local_models.vectors_service(action == "startVectors")
+            if action in ("search", "indexBatch"):
+                args = body["args"]
+                heavy = action == "indexBatch" or args.get("mode") != "bm25" or args.get("rerank")
+                if free_mib() < (3072 if heavy else 1536):
+                    return {"error": "可用内存不足，已暂停。模型操作需要 3 GiB，可尝试关闭重排使用关键词检索。"}
             if (not library.cluster or action in ("preview","restore","backup","commit","resplit","version")) and free_mib() < 3072:
                 return {"error": "可用内存低于 3 GiB，已暂停，请释放资源后重试"}
             return library.command(Path(body["root"]), action, body["args"], body.get("selected"))
