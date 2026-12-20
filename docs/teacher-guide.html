@@ -23,7 +23,7 @@ kbd{padding:2px 5px;border:1px solid #aec9bd;border-radius:4px}
 @media print{main{padding:0}header{color:#103e3c;background:none;padding:0}header span{color:inherit}h2,h3{break-after:avoid}li,tr,aside{break-inside:avoid}}
 </style>
 <main>
-<header><span>GeoRAG Desktop　/　1.0.0-rc.2　内部试用</span>
+<header><span>GeoRAG Desktop　/　1.0.0-rc.3　内部试用</span>
 <h1>教师使用手册</h1><p>从一份本地文档开始，查找原文、核对出处、整理研究资料。</p></header>
 <h2>第一次使用</h2>
 <ol>
@@ -48,7 +48,8 @@ kbd{padding:2px 5px;border:1px solid #aec9bd;border-radius:4px}
 <table>
 <thead><tr><th>任务</th><th>操作与条件</th></tr></thead>
 <tbody>
-<tr><td>检索课程资料</td><td>对话页选择「知识库摘录」查看最多三条原文。需文档或页码过滤、语义检索及混合检索时，返回「打开知识库」里的「检索与问答」。向量检索需要本机 BGE-M3、Milvus 及已完成的索引。</td></tr>
+<tr><td>检索课程资料</td><td>对话页选择「知识库摘录」，再选关键词、语义或混合，可查看最多三条原文。文档与页码筛选在「打开知识库」的「检索与问答」中。</td></tr>
+<tr><td>核对向量</td><td>先启动 Docker Desktop 和本地 Ollama。在「检索与问答」展开「数据库与向量索引」，启动向量服务，首次使用先构建索引。点击「核对向量条数」比较 PostgreSQL 登记进度和 Milvus 实查值。语义和混合还需要原 BGE-M3 模型。用完后停止向量服务。</td></tr>
 <tr><td>安排模拟案例讨论</td><td>工作区「模拟案例」可生成教学练习。生成需要本机 Ollama 和 qwen3.5:2b。核对预览再保存。对话页可选「先统计，再列出案例」，按灾种筛选。备注修改需预览并确认。</td></tr>
 <tr><td>评估检索表现</td><td>在「评估实验」生成候选题，逐题检查参考答案和来源，确认冻结后开始。可对比同一测试集在不同 K 值下的结果。检查系统能否在资料不足时拒答。</td></tr>
 <tr><td>整理研究资料</td><td>进入「研究资料」，先用关键词摘录。结构化摘要需通过本机模型检查，报告还要求匹配评估通过和跨文档共同原句。复核原文、数字、单位和上下文后再导出。导出的 TXT 为明文。</td></tr>

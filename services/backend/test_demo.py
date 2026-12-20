@@ -22,6 +22,11 @@ class DemoTests(unittest.TestCase):
                 self.assertEqual([r["documents"] for r in entries],[0,50])
                 self.assertTrue(entries[1]["demo"])
                 cluster = agent.catalogue.cluster
+                for mode in ("dense", "hybrid"):
+                    with self.assertRaisesRegex(ValueError, "向量索引"):
+                        agent.command(root,"agentRun",dict(kb=DEMO_KB,mode="search",query="GEO001",retrieval=mode))
+                with self.assertRaisesRegex(ValueError, "请选择"):
+                    agent.command(root,"agentRun",dict(kb=DEMO_KB,mode="search",query="GEO001",retrieval="bad"))
                 for index in range(1,51):
                     code = f"GEO{index:03d}"
                     result = agent.command(root,"agentRun",dict(kb=DEMO_KB,mode="search",query=code))

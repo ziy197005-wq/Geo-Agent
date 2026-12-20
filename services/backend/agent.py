@@ -159,8 +159,11 @@ class LocalAgent:
             self.guard()
             if action == "agentList":
                 return {**library.command(root, "agentSources", {}), "kinds": KINDS}
-            if action != "agentRun" or set(args) - {"mode", "query", "kb", "kind", "limit", "timeout"}:
+            if action != "agentRun" or set(args) - {"mode", "query", "kb", "kind", "limit", "timeout", "retrieval"}:
                 raise ValueError("不支持该操作或参数")
+            retrieval = args.get("retrieval", "bm25")
+            if retrieval not in ("bm25", "dense", "hybrid"):
+                raise ValueError("请选择关键词、语义或混合检索")
             mode, query = args.get("mode", "auto"), args.get("query", "").strip()
             kb, kind = args.get("kb"), args.get("kind", "")
             limit, timeout = args.get("limit", 3), args.get("timeout", 60)
@@ -177,7 +180,7 @@ class LocalAgent:
                     if not kb:
                         raise ValueError("请先选择知识库")
                     sim.close()
-                    return library.command(root, "search", dict(kb=kb, mode="bm25",
+                    return library.command(root, "search", dict(kb=kb, mode=retrieval,
                                            query=query, limit=3))["hits"]
                 library.close()
                 sim.open(root)

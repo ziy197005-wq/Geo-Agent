@@ -117,7 +117,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　1.0.0-rc.2</small>
+      <small>GeoRAG Desktop　1.0.0-rc.3</small>
     </aside>
     <section :class="{verification:step===2}">
       <header><h1>{{ labels[step] }}</h1>

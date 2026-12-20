@@ -25,8 +25,11 @@ window.__TAURI_INTERNALS__={invoke:async(cmd,p)=>{
   if(cmd==='library'&&p.action==='simList') return {rows:[],total:0,page:1};
   if(cmd==='library'&&['close','simClose'].includes(p.action)) return {};
   if(cmd==='library'&&p.action==='agentClose') return {};
+  if(cmd==='library'&&p.action==='indexState') return {total:1,indexed:1,stale:false,
+    ...(p.args.verify?{actual:1,present:true}:{})};
   if(cmd==='library'&&p.action==='agentRun'){
     const args=p.args;
+    if(args.retrieval!==(calls===13?'hybrid':'bm25')) throw Error('wrong ranking');
     if(args.kb!==(args.query.includes('GEO001')?'def':'abc')||args.mode!=='search'||!args.query) throw Error('wrong tool');
     calls++;
     return {reason:'done',steps:[{tool:'search',rows:[
@@ -79,10 +82,19 @@ window.addEventListener('load',async()=>{
    ok(document.querySelectorAll('.turn').length===12,'turn limit')
    ok(document.body.innerText.includes('第 3 页'),'citation')
    for(const module of ['打开知识库','模拟案例','评估实验','研究资料']){
-     await click(module); await click('返回工作区')
+     await click(module)
+     if(module==='打开知识库'){
+       await click('检索与问答')
+       document.querySelector('.index summary').click();await tick()
+       await click('核对向量条数')
+       ok(document.body.innerText.includes('条数一致'),'audit')
+     }
+     await click('返回工作区')
      ok(button('发送') && document.querySelectorAll('.turn').length===12,'return '+module)
    }
    await click('试查 GEO001')
+   const ranking=document.querySelector('option[value="hybrid"]').parentElement
+   ranking.value='hybrid';ranking.dispatchEvent(new Event('change',{bubbles:true}));await tick()
    ok(document.body.innerText.includes('50 份资料'),'document count')
    await click('发送')
    ok(calls===14 && document.body.innerText.includes('命中GEO001'),'demo')
