@@ -75,9 +75,9 @@ class Cluster:
         self.started = True
         self.password = secret
 
-    def connect(self):
+    def connect(self, dbname="postgres", user="georag", password=None):
         return psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=self.port,
-                               user="georag", password=self.password, dbname="postgres",
+                               user=user, password=password or self.password, dbname=dbname,
                                sslmode="disable", connect_timeout=4, row_factory=dict_row,
                                options="-c statement_timeout=15000 -c lock_timeout=3000")
 

@@ -14,6 +14,8 @@ originals/
 exports/
 backups/
 postgres17/
+simulation/
+模拟案例-*.json
 *.grb
 credential
 data.path

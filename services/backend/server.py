@@ -16,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from library import Library
+from simulation import Simulation
 import local_models
 
 
@@ -104,10 +105,12 @@ def ct_docker_ready():
 
 def create_app(secret):
     library = Library()
+    simulation = Simulation()
 
     @asynccontextmanager
     async def lifespan(app):
         yield
+        simulation.close()
         library.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -118,6 +121,15 @@ def create_app(secret):
             raise HTTPException(status_code=401)
         try:
             action = body["action"]
+            if action.startswith("sim"):
+                with library.lock:
+                    if action != "simClose" and (not simulation.cluster or action == "simPreview") and free_mib() < 3072:
+                        return {"error":"内存不足 3 GiB，请释放资源后重试"}
+                    if library.cluster:
+                        return {"error":"请先退出知识库"}
+                    return simulation.command(Path(body["root"]), action, body["args"])
+            if simulation.cluster:
+                return {"error":"请先退出模拟案例"}
             if action == "close":
                 library.close()
                 return {}
@@ -137,6 +149,8 @@ def create_app(secret):
         except ValueError as error:
             return {"error": str(error) if type(error) is ValueError else "文件格式或编码异常"}
         except Exception:
+            if body.get("action","").startswith("sim"):
+                return {"error":"模拟案例操作未完成，请检查本地模型、磁盘与独立数据库状态"}
             return {"error": "操作未完成，请检查文件格式、可用空间、目录权限或数据库状态"}
 
     @app.get("/status")
