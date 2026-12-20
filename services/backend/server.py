@@ -137,6 +137,11 @@ def create_app(secret):
                     return simulation.command(Path(body["root"]), action, body["args"])
             if simulation.cluster:
                 return {"error":"请先退出模拟案例"}
+            if action.startswith("research"):
+                heavy = action == "researchCheck" or (
+                    action == "researchCreate" and body["args"].get("level") != "notes")
+                if free_mib() < (3072 if heavy or not library.cluster else 1536):
+                    return {"error":"可用内存不足，请稍后再试。模型检查与生成需要 3 GiB。"}
             if action.startswith("eval"):
                 reading = action in ("evalLibraries", "evalList", "evalQuestions", "evalDetail")
                 minimum = 1536 if reading and library.cluster else 3072
