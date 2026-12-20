@@ -84,6 +84,10 @@ class Tests(unittest.TestCase):
                 opts = dict(size=128,overlap=16,parent=0)
                 key = request("preview",kb=kb,options=opts)["key"]
                 self.assertEqual(len(request("commit",kb=kb,key=key,options=opts)["files"]),1)
+                found = request("search",kb=kb,query="合成案例",mode="bm25")
+                self.assertEqual(found["hits"][0]["title"], "demo.txt")
+                self.assertEqual(found["hits"][0]["page"], 1)
+                self.assertEqual(request("indexState",kb=kb)["indexed"], 0)
             finally:
                 request("close")
 

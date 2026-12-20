@@ -30,7 +30,7 @@ const rows = computed(() => {
     ['本地模型', 'Qwen3.5 2B  /  BGE-M3', s.qwen && s.bge,
      !s.ollama ? '待检查' : [s.qwen,s.bge].filter(Boolean).length + ' / 2 已安装'],
     ['PostgreSQL', '内置知识库数据库', true, '按需启动'],
-    ['Milvus', '向量数据库 · 19530', s.milvus, s.milvus ? '已连接' : '未连接']
+    ['Milvus', '隔离向量服务', s.milvus, s.milvus ? '已连接' : '未连接']
   ] as const
 })
 
@@ -95,7 +95,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　0.2.0</small>
+      <small>GeoRAG Desktop　0.3.0</small>
     </aside>
     <section>
       <header><h1>{{ labels[step] }}</h1>

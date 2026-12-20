@@ -41,6 +41,7 @@ def prepare():
                     "--log-level", "WARN", "--name", "georag-api-x86_64-pc-windows-msvc",
                     "--distpath", str(root/"binaries"), "--hidden-import", "uvicorn.logging",
                     "--paths", "services/backend", "--add-binary", str(native / "libexpat.dll") + ";.",
+                    "--add-data", "infra/compose.yaml;infra",
                     "services/backend/server.py"], check=True)
 
 
