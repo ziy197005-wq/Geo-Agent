@@ -9,7 +9,7 @@ interface Hit {
   text:string; parent:string|null; score:number; bm25:number|null; cosine:number|null
 }
 interface Results { hits:Hit[]; quotes:{citation:number;text:string}[] }
-interface IndexState { indexed:number; total:number; stale:boolean }
+interface IndexState { indexed:number; total:number; stale:boolean; actual?:number; present?:boolean }
 const props = defineProps<{kb:{id:string;name:string};files:{doc:string;title:string;rev:number}[]}>()
 const emit = defineEmits<{busy:[value:boolean];close:[]}>()
 const query=ref(''), doc=ref(''), page=ref<number|string>(''), limit=ref(5)
@@ -25,6 +25,20 @@ const choices=[
 ]
 const complete=computed(()=>state.value.total>0 && state.value.total===state.value.indexed)
 const indexing=computed(()=>task.value==='构建索引')
+const checkedAt=ref('')
+function clearAudit(){
+  checkedAt.value=''
+  state.value.actual=undefined
+  state.value.present=undefined
+}
+function audit(){
+  run('核对向量条数',async()=>{
+    clearAudit()
+    state.value=await call<IndexState>('indexState',{verify:true})
+    if(state.value.actual!==undefined) checkedAt.value=new Date().toLocaleTimeString()
+    else notice.value='没有当前版本的索引记录，请先构建索引。'
+  })
+}
 const disabled=computed(()=>!!task.value || !query.value.trim() || !props.files.length ||
   (mode.value!=='bm25'&&!complete.value))
 
@@ -41,12 +55,14 @@ async function run(label:string, work:()=>Promise<void>){
 }
 function service(start:boolean) {
   run(start?'启动服务':'停止服务',async()=>{
+    clearAudit()
     await call(start?'startVectors':'stopVectors')
     notice.value=start?'向量服务已启动，可构建索引。':'向量服务已停止，索引保留。'
   })
 }
 function build(reset=false) {
   run('构建索引',async()=>{
+    clearAudit()
     result.value=undefined
     stop.value=false
     do {
@@ -105,10 +121,25 @@ onMounted(()=>run('读取索引',async()=>{state.value=await call<IndexState>('i
       </fieldset>
     </form>
     <details class="index" :open="mode!=='bm25'||indexing">
-      <summary>向量索引　{{ state.indexed }} / {{ state.total }} 个切片　{{ state.stale?'资料已变化':complete?'已构建':'待构建' }}</summary>
+      <summary>数据库与向量索引　{{ state.indexed }} / {{ state.total }} 个切片　{{ state.stale?'资料已变化':complete?'进度已完成':'待构建' }}</summary>
+      <div class="audit">
+        <span>PostgreSQL</span>
+        <span>{{ files.length }} 份有效文档 · {{ state.total }} 个切片 · 已登记 {{ state.indexed }} 条向量</span>
+        <span>Milvus</span>
+        <span aria-live="polite">
+          <template v-if="state.actual===undefined">当前版本尚未核对</template>
+          <template v-else>
+            {{ checkedAt }} 实查 {{ state.actual }} 条 ·
+            <strong :class="{warn:!state.present||state.actual!==state.total||!complete}">
+              {{ !state.present?'集合缺失':state.actual!==state.indexed?'与登记数不符':complete?'条数一致':'尚未构建完毕' }}
+            </strong>
+          </template>
+        </span>
+      </div>
       <p>需要 Docker Desktop 和本机 Milvus 2.6.6 镜像。只操作 GeoRAG 容器。用完请先停止服务再退出。</p>
       <div class="buttons">
         <ElButton :disabled="!!task" @click="service(true)">启动向量服务</ElButton>
+        <ElButton :disabled="!!task||!state.indexed" @click="audit">核对向量条数</ElButton>
         <ElButton :disabled="!!task" @click="service(false)">停止服务</ElButton>
         <ElButton v-if="!indexing" type="primary" :disabled="!!task||!state.total" @click="build(complete)">
           {{ complete?'重新构建':state.indexed?'继续构建':'构建索引' }}
@@ -171,6 +202,9 @@ input,select{font:inherit;color:#173734;accent-color:#126b5b}
 .filters input,.filters select{display:block;width:100%;min-width:0;margin-top:6px;padding:8px;border:1px solid #c1d3cf;border-radius:5px;background:white}
 .index,.answer{background:#eff7f4;padding:14px 18px;border-radius:8px}
 .index summary{margin:0}
+.audit{display:grid;grid-template-columns:auto 1fr;gap:9px 22px;margin-top:14px;padding:12px 0;border-block:1px solid #cadfd9;font-variant-numeric:tabular-nums}
+.audit span:nth-child(odd),.audit strong{color:#126b5b;font-weight:600}
+.audit .warn{color:#924407}
 .buttons{flex-wrap:wrap;gap:6px}
 .buttons .el-button{margin:0}
 progress{width:100%;accent-color:#126b5b;margin-top:10px}

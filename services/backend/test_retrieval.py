@@ -92,11 +92,18 @@ class Evidence(unittest.TestCase):
                     self.call("search",query="位移",mode=mode)
             self.call("indexBatch")
             self.assertEqual(upsert.call_count,1)
+            self.assertNotIn("actual", self.call("indexState"))
+            self.assertEqual(self.call("indexState",verify=True)["actual"],2)
+            with patch.object(models,"count",return_value=1):
+                self.assertEqual(self.call("indexState",verify=True)["actual"],1)
+            with patch.object(models,"exists",return_value=False):
+                self.assertFalse(self.call("indexState",verify=True)["present"])
             result = self.call("search",query="位移",mode="hybrid",doc=self.first,rerank=True)
             self.assertEqual(len(result["hits"]),1)
             self.assertEqual(result["quotes"][0]["text"],result["hits"][0]["text"])
             self.call("trashFile",doc=self.first,deleted=True)
             self.assertTrue(self.call("indexState")["stale"])
+            self.assertNotIn("actual", self.call("indexState",verify=True))
             with self.assertRaises(ValueError):
                 self.call("search",query="位移",mode="dense")
 

@@ -114,12 +114,22 @@ def index_state(db, kb):
     return db.execute("SELECT * FROM retrieval_index WHERE kb=%s", (kb,)).fetchone()
 
 
-def progress(db, kb):
+def generation_id(signature, model):
+    return hashlib.sha256((signature + model).encode()).hexdigest()
+
+
+def progress(db, kb, verify=False):
     signature, total = manifest(db, kb)
     state = index_state(db, kb)
     valid = state and state["signature"] == signature
-    return {"total": total, "indexed": state["indexed"] if valid else 0,
-            "stale": bool(state and not valid)}
+    result = {"total": total, "indexed": state["indexed"] if valid else 0,
+              "stale": bool(state and not valid)}
+    if verify and valid:
+        collection = state["collection"]
+        result["present"] = models.exists(collection)
+        result["actual"] = (models.count(collection, generation_id(signature, state["model"]))
+                            if result["present"] else 0)
+    return result
 
 
 def build(db, kb, reset=False):
@@ -136,7 +146,7 @@ def build(db, kb, reset=False):
         offset = state["indexed"]
     if not present:
         models.create(collection)
-    generation = hashlib.sha256((fingerprint + model).encode()).hexdigest()
+    generation = generation_id(fingerprint, model)
     if offset < total:
         batch = []
         stream = passages(db, kb, start=offset)
@@ -167,7 +177,7 @@ def dense(db, kb, query, doc, page):
     state = index_state(db, kb)
     if not state or state["signature"] != fingerprint or state["indexed"] != total:
         raise ValueError("向量索引尚未完成或资料已变化，请先构建索引")
-    generation = hashlib.sha256((fingerprint + state["model"]).encode()).hexdigest()
+    generation = generation_id(fingerprint, state["model"])
     collection = state["collection"]
     if not models.exists(collection) or models.count(collection, generation) != total:
         raise ValueError("Milvus 索引缺失或不完整，请重新构建")
@@ -226,7 +236,7 @@ def search(db, kb, args):
 def handle(db, action, args):
     kb = UUID(str(args["kb"]))
     if action == "indexState":
-        return progress(db, kb)
+        return progress(db, kb, verify=args.get("verify") is True)
     if action == "indexBatch":
         return build(db, kb, args.get("reset") is True)
     return search(db, kb, args)

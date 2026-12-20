@@ -23,6 +23,8 @@ type Panel=typeof modules[number]['id']
 const props=defineProps<{qwen:boolean;active:boolean;selected:string}>()
 const emit=defineEmits<{settings:[];open:[panel:Panel];select:[id:string]}>()
 const names={search:'知识库摘录',count:'按灾种统计',cases:'最近模拟案例'}
+const rankings={bm25:'关键词 · BM25',dense:'语义 · BGE-M3',hybrid:'混合 · RRF'}
+const retrieval=ref<keyof typeof rankings>('bm25')
 const reasons:Record<string,string>={done:'已完成',limit:'已达到调用上限',repeat:'已拦截重复调用',
   timeout:'已达时间预算，停止后续调用',unsupported:'没有可用的工具，请调整任务或指定工具'}
 const libraries=ref<Reply['libraries']>([]), kinds=ref<string[]>([])
@@ -78,7 +80,8 @@ async function send(action:string,args:Record<string,unknown>={},panel?:Panel) {
       const question=query.value.trim()
       turns.value.push({
         question:typing.value?question:mode.value==='overview'?'先统计，再列出案例':names[mode.value as Tool],
-        scope:[typing.value?library:'',mode.value==='search'?'':kind.value||'全部灾种'].filter(Boolean).join(' · '),
+        scope:[typing.value?library:'',data.steps.some(s=>s.tool==='search')?rankings[retrieval.value]:'',
+          mode.value==='search'?'':kind.value||'全部灾种'].filter(Boolean).join(' · '),
         steps:data.steps,reason:reasons[data.reason]
       })
       if(turns.value.length>12) turns.value.shift()
@@ -104,7 +107,7 @@ function run() {
   canEdit.value=false
   status.value=''
   const prompt=['auto','search'].includes(mode.value)?query.value.trim():''
-  send('Run',{mode:mode.value,kb:kb.value,query:prompt,kind:mode.value==='search'?'':kind.value,limit:limit.value,timeout:timeout.value})
+  send('Run',{mode:mode.value,kb:kb.value,retrieval:retrieval.value,query:prompt,kind:mode.value==='search'?'':kind.value,limit:limit.value,timeout:timeout.value})
 }
 function enter(e:KeyboardEvent) {
   if(e.isComposing||e.shiftKey) return
@@ -150,6 +153,10 @@ watch(()=>props.active,active=>{
             <option value="">不使用知识库</option>
             <option v-for="lib in libraries" :key="lib.id" :value="lib.id">{{ lib.name }}（{{ lib.documents }}）</option>
           </select></label>
+          <label v-if="kb">知识库检索<select v-model="retrieval">
+            <option v-for="(name,key) in rankings" :key="key" :value="key">{{ name }}</option>
+          </select></label>
+          <p v-if="kb&&retrieval!=='bm25'" class="help">需启动 Ollama、Milvus 并完成索引。可在知识库的「检索与问答」核对。</p>
         </template>
         <label v-if="mode!=='search'" class="filter">模拟案例筛选<select v-model="kind">
           <option value="">全部灾种</option><option v-for="k in kinds" :key="k">{{ k }}</option>
