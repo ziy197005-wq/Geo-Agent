@@ -7,12 +7,16 @@ import Simulation from './Simulation.vue'
 import Agent from './Agent.vue'
 import Evaluation from './Evaluation.vue'
 import Research from './Research.vue'
-const researchOpen = ref(false)
-const evalOpen = ref(false)
-const agentOpen = ref(false)
-const simOpen = ref(false)
-
-const libraryOpen = ref(false)
+const page = ref<'setup'|'chat'|'library'|'simulation'|'evaluation'|'research'>('setup')
+const selected = ref('')
+function home(id?:string) {
+  if(id) selected.value=id
+  page.value='chat'
+}
+function settings() {
+  page.value='setup'
+  refresh()
+}
 
 interface Status {
   memory: number; heavyAllowed: boolean; ollama: boolean; qwen: boolean
@@ -26,7 +30,7 @@ const step = ref(0)
 const busy = ref(false)
 const error = ref('')
 const steps = ['环境检查', '数据目录', '完成设置']
-const labels = ['检查本机环境', '选择资料存放位置', '本地工作区']
+const labels = ['检查本机环境', '选择资料存放位置', '完成设置']
 const verified = computed(() => !!(config.value?.configured && config.value.valid && status.value))
 const ready = computed(() => verified.value && status.value?.postgres && status.value.heavyAllowed && !busy.value)
 const rows = computed(() => {
@@ -58,6 +62,7 @@ function refresh(first = false) {
     config.value = await invoke<Settings>('settings')
     if (first && config.value.configured) step.value = 2
     status.value = await invoke<Status>('probe')
+    if(first && verified.value && status.value.postgres && status.value.heavyAllowed) home()
   })
 }
 function choose() {
@@ -83,13 +88,13 @@ onMounted(() => refresh(true))
 </script>
 
 <template>
-  <Library v-if="libraryOpen" @exit="libraryOpen=false;refresh()" />
-  <Simulation v-else-if="simOpen" @exit="simOpen=false;refresh()"/>
-  <Agent v-else-if="agentOpen" :qwen="!!status?.qwen" @exit="agentOpen=false;refresh()"
-    @library="agentOpen=false;libraryOpen=true"/>
-  <Evaluation v-else-if="evalOpen" @exit="evalOpen=false;refresh()"/>
-  <Research v-else-if="researchOpen" @exit="researchOpen=false;refresh()"/>
-  <main v-else>
+  <Agent v-if="page!=='setup'" v-show="page==='chat'" :active="page==='chat'" :qwen="!!status?.qwen"
+    :selected="selected" @select="selected=$event" @settings="settings" @open="page=$event"/>
+  <Library v-if="page==='library'" :selected="selected" @exit="home" />
+  <Simulation v-else-if="page==='simulation'" @exit="home()"/>
+  <Evaluation v-else-if="page==='evaluation'" @exit="home()"/>
+  <Research v-else-if="page==='research'" @exit="home()"/>
+  <main v-else-if="page==='setup'">
     <aside>
       <div class="brand">
         <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
@@ -112,9 +117,9 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　1.0.0-rc.1</small>
+      <small>GeoRAG Desktop　1.0.0-rc.2</small>
     </aside>
-    <section>
+    <section :class="{verification:step===2}">
       <header><h1>{{ labels[step] }}</h1>
         <p>{{ ['仅检查本机服务，不会启动容器或加载模型。','首次初始化会在空目录中创建资料文件夹。','查看数据位置与本地服务状态。'][step] }}</p>
       </header>
@@ -145,12 +150,6 @@ onMounted(() => refresh(true))
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
-      <nav v-if="step===2" aria-label="工作区模块">
-        <ElButton :disabled="busy || !verified" @click="libraryOpen=true">打开知识库</ElButton>
-        <ElButton :disabled="busy || !verified" @click="simOpen=true">模拟案例</ElButton>
-        <ElButton :disabled="busy || !verified" @click="evalOpen=true">评估实验</ElButton>
-        <ElButton :disabled="busy || !verified" @click="researchOpen=true">研究资料</ElButton>
-      </nav>
       <footer>
         <ElButton v-if="step===1" :disabled="busy" @click="move(0)">上一步</ElButton>
         <ElButton v-else :loading="busy" @click="refresh()">重新检查</ElButton>
@@ -158,17 +157,15 @@ onMounted(() => refresh(true))
           {{ config?.configured ? '返回工作区' : '下一步' }}
         </ElButton>
         <ElButton v-if="step===1" type="primary" :loading="busy" @click="save">确认并初始化</ElButton>
-        <ElButton v-if="step===2" type="primary" :disabled="!ready" @click="agentOpen=true">完成</ElButton>
+        <ElButton v-if="step===2" type="primary" :disabled="!ready" @click="home()">完成</ElButton>
       </footer>
     </section>
   </main>
 </template>
 
 <style scoped>
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
-nav .el-button{margin:0;padding-inline:6px}
-section:has(nav){padding-block:24px}
-section:has(nav) .body{margin:14px 0}
-section:has(nav) .row{min-height:clamp(37px,6vh,56px)}
-section:has(nav) .location{padding-block:8px}
+.verification{padding-block:22px}
+.verification .body{margin:12px 0;overflow:auto;min-height:0}
+.verification .location{padding-block:8px}
+.verification .row{min-height:clamp(37px,6vh,56px)}
 </style>

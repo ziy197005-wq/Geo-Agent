@@ -88,7 +88,8 @@ def exercise(old, new, temp, seconds):
         item = request("researchCreate",kb=kb,topic="沉降量",level="notes")
         current_backup = root/"backups"/request("backup")["filename"]
         request("close")
-        require(request("agentList")["libraries"]==[dict(id=kb,name="验收库")],"agent context")
+        choice, = request("agentList")["libraries"]
+        require(choice["id"]==kb and choice["name"]=="验收库","agent context")
         response = request("agentRun",mode="search",query="沉降量",kb=kb)
         require("17 毫米" in response["steps"][0]["rows"][0]["text"],"agent result")
         request("agentClose")

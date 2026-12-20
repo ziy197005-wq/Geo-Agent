@@ -102,8 +102,14 @@ def read_cases(sim, tool, kind):
 class LocalAgent:
     def __init__(self, free_mib):
         self.free_mib = free_mib
+        self.catalogue = Library()
         self.pending = None
         self.visible = {}
+
+    def close(self):
+        self.visible.clear()
+        self.pending = None
+        self.catalogue.close()
 
     def guard(self):
         if self.free_mib() < 3072:
@@ -114,6 +120,7 @@ class LocalAgent:
             self.visible = {}
             self.pending = None
         if action == "agentClose":
+            self.close()
             return {}
         if not (root / ".georag-root").is_file():
             raise ValueError("请先初始化工作区")
@@ -127,7 +134,7 @@ class LocalAgent:
             self.pending = (root, token, monotonic()+120, row, note)
             return dict(token=token, title=row["title"], before=row["note"], after=note)
         sim = Simulation()
-        library = Library()
+        library = self.catalogue
         try:
             if action == "agentConfirm":
                 pending, self.pending = self.pending, None
@@ -137,6 +144,7 @@ class LocalAgent:
                 if args.get("approve") is not True:
                     return {"saved": False}
                 self.guard()
+                library.close()
                 sim.open(root)
                 row, note = pending[3:]
                 with sim.connect() as db:
@@ -150,7 +158,7 @@ class LocalAgent:
 
             self.guard()
             if action == "agentList":
-                return {**library.command(root, "listNames", {}), "kinds": KINDS}
+                return {**library.command(root, "agentSources", {}), "kinds": KINDS}
             if action != "agentRun" or set(args) - {"mode", "query", "kb", "kind", "limit", "timeout"}:
                 raise ValueError("不支持该操作或参数")
             mode, query = args.get("mode", "auto"), args.get("query", "").strip()
@@ -187,4 +195,3 @@ class LocalAgent:
             return result
         finally:
             sim.close()
-            library.close()

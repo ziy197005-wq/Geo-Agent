@@ -7,7 +7,7 @@ import threading
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -17,6 +17,8 @@ from documents import LIMIT, extract, split
 import retrieval
 import evaluation
 import research
+
+DEMO_KB = "259e4d23-160f-46d8-9b5b-adbbfdbeaa50"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS libraries (
@@ -73,7 +75,8 @@ def write_blob(root, digest, raw):
 
 def snapshot(db):
     return {
-        "libraries": db.execute("SELECT id,name,note,deleted FROM libraries ORDER BY created").fetchall(),
+        "libraries": db.execute("SELECT id,name,note,deleted,id=%s AS demo FROM libraries ORDER BY created",
+                                (DEMO_KB,)).fetchall(),
         "files": db.execute("""
             SELECT l.kb,l.doc,l.active,l.options,l.deleted,v.title,v.rev,
                    jsonb_array_length(l.chunks) AS count,
@@ -166,9 +169,21 @@ class Library:
                 raise ValueError("名称或关联已存在，请检查回收站或更换名称") from None
 
     def execute(self, db, root, action, a, selected):
+        if action == "agentSources":
+            return {"libraries": db.execute("""
+                SELECT b.id,b.name,b.id=%s AS demo,count(l.doc) AS documents
+                FROM libraries b LEFT JOIN links l ON l.kb=b.id AND NOT l.deleted
+                WHERE NOT b.deleted GROUP BY b.id ORDER BY b.created,b.id""", (DEMO_KB,)).fetchall()}
         if action == "listNames":
             return {"libraries": db.execute(
-                "SELECT id,name FROM libraries WHERE NOT deleted ORDER BY created").fetchall()}
+                "SELECT id,name FROM libraries WHERE NOT deleted AND id<>%s ORDER BY created",
+                (DEMO_KB,)).fetchall()}
+        demo = a.get("kb") and UUID(str(a["kb"])) == UUID(DEMO_KB)
+        if action == "link" and (demo or UUID(str(a["target"])) == UUID(DEMO_KB)):
+            raise ValueError("随机测试资料与其他知识库隔离，不能跨库关联")
+        if demo and (action.startswith("research") or action in
+                ("preview", "resplit", "commit", "version", "edit")):
+            raise ValueError("测试库仅供检索和评估，请使用其他知识库管理研究资料")
         if action.startswith("research"):
             return research.command(db, root, action, a)
         if action.startswith("eval"):
@@ -228,6 +243,8 @@ class Library:
                 raise ValueError("该内容已属于另一份文档，请直接关联")
             if old:
                 doc = str(old["doc"])
+                if db.execute("SELECT 1 FROM links WHERE doc=%s AND kb=%s", (doc,DEMO_KB)).fetchone():
+                    raise ValueError("测试文档不可导入其他知识库")
                 link = db.execute("SELECT deleted FROM links WHERE kb=%s AND doc=%s", (kb,doc)).fetchone()
                 if link:
                     raise ValueError("本库已有关联，请从回收站恢复" if link["deleted"] else
