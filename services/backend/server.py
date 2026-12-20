@@ -51,13 +51,10 @@ def local_json(port, route):
 
 
 def postgres():
-    # PostgreSQL SSLRequest. No credentials or statements.
-    try:
-        with socket.create_connection(("127.0.0.1", 5432), timeout=0.5) as conn:
-            conn.sendall(bytes.fromhex("0000000804d2162f"))
-            return conn.recv(1) in (b"S", b"N")
-    except OSError:
-        return False
+    # Our private cluster uses an ephemeral port. Check the bundled executables before setup.
+    from cluster import binaries
+    folder = binaries()
+    return all((folder / exe).is_file() for exe in ("initdb.exe", "pg_ctl.exe", "postgres.exe"))
 
 
 def has_wsl2():

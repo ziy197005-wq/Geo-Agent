@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { ElButton, ElDialog } from 'element-plus'
 
@@ -13,49 +13,77 @@ interface Proposal {title:string; token:string; before:string; after:string}
 interface Reply extends Proposal {
   libraries:{id:string;name:string}[]; kinds:string[]; steps:Step[]; reason:string; saved:boolean
 }
-const emit=defineEmits<{exit:[]}>()
+const props=defineProps<{qwen:boolean}>()
+const emit=defineEmits<{exit:[];library:[]}>()
 const names={search:'知识库摘录',count:'按灾种统计',cases:'最近模拟案例'}
 const reasons:Record<string,string>={done:'已完成',limit:'已达到调用上限',repeat:'已拦截重复调用',
   timeout:'已达时间预算，停止后续调用',unsupported:'没有可用的工具，请调整任务或指定工具'}
 const libraries=ref<Reply['libraries']>([]), kinds=ref<string[]>([])
-const kb=ref(''), kind=ref(''), mode=ref('auto'), query=ref('')
-const limit=ref(3), timeout=ref(60), steps=ref<Step[]>([])
-const busy=ref(false), error=ref(''), status=ref(''), task=ref('')
+const kb=ref(''), kind=ref(''), mode=ref(props.qwen?'auto':'search'), query=ref('')
+const limit=ref(3), timeout=ref(60)
+const busy=ref(false), error=ref(''), status=ref(''), loaded=ref(false)
+const turns=ref<{question:string;scope:string;steps:Step[];reason:string}[]>([])
+const input=ref<HTMLTextAreaElement>(), transcript=ref<HTMLDivElement>()
+const typing=computed(()=>['auto','search'].includes(mode.value))
+const missing=computed(()=>mode.value==='search'&&!kb.value)
+const disabled=computed(()=>busy.value||!loaded.value||missing.value||(typing.value&&!query.value.trim()))
+async function focusComposer() {
+  await nextTick()
+  input.value?.focus()
+}
 const editing=ref<Row>(), note=ref(''), proposal=ref<Proposal>()
-async function send(action:string,args:Record<string,unknown>={}) {
+async function send(action:string,args:Record<string,unknown>={},toLibrary=false) {
   if (busy.value) return
   busy.value=true
   error.value=''
   try {
     const data=await invoke<Reply>('library',{action:'agent'+action,args})
-    if(action==='Close') emit('exit')
+    if(action==='Close') {
+      if(toLibrary) emit('library')
+      else emit('exit')
+    }
     if(action==='List') {
       libraries.value=data.libraries
       kinds.value=data.kinds
       kb.value=data.libraries[0]?.id||''
+      loaded.value=true
     }
     if(action==='Run') {
-      steps.value=data.steps
-      status.value=reasons[data.reason]
+      const library=libraries.value.find(x=>x.id===kb.value)?.name
+      const question=query.value.trim()
+      turns.value.push({
+        question:typing.value?question:mode.value==='overview'?'先统计，再列出案例':names[mode.value as Tool],
+        scope:[typing.value?library:'',mode.value==='search'?'':kind.value||'全部灾种'].filter(Boolean).join(' · '),
+        steps:data.steps,reason:reasons[data.reason]
+      })
+      if(turns.value.length>12) turns.value.shift()
+      if(typing.value) query.value=''
+      status.value=''
+      await nextTick()
+      transcript.value?.lastElementChild?.scrollIntoView({block:'start'})
     }
     if(action==='Propose') proposal.value=data
     if(action==='Confirm' && data.saved) {
-      steps.value=[]
+      turns.value=[]
       status.value='备注已保存，请重新查询以查看最新记录'
     }
   } catch(e) { error.value=String(e) }
   finally {
     if(action==='Confirm') {editing.value=undefined;proposal.value=undefined}
     busy.value=false
+    if(action==='List'||action==='Run') focusComposer()
   }
 }
 function run() {
-  steps.value=[]
+  if(disabled.value) return
   status.value=''
   const prompt=['auto','search'].includes(mode.value)?query.value.trim():''
-  const library=prompt ? libraries.value.find(x=>x.id===kb.value)?.name : ''
-  task.value=[prompt,library,mode.value==='search'?'':kind.value||'全部灾种'].filter(Boolean).join(' · ')
-  send('Run',{mode:mode.value,kb:kb.value,query:prompt,kind:kind.value,limit:limit.value,timeout:timeout.value})
+  send('Run',{mode:mode.value,kb:kb.value,query:prompt,kind:mode.value==='search'?'':kind.value,limit:limit.value,timeout:timeout.value})
+}
+function enter(e:KeyboardEvent) {
+  if(e.isComposing||e.shiftKey) return
+  e.preventDefault()
+  input.value?.form?.requestSubmit()
 }
 function cancel() {
   if(proposal.value) send('Confirm',{token:proposal.value.token,approve:false})
@@ -65,10 +93,10 @@ onMounted(()=>send('List'))
 </script>
 
 <template>
-  <div class="agent">
-    <form @submit.prevent="run">
+  <form class="agent" @submit.prevent="run">
+    <div class="controls">
       <ElButton plain :disabled="busy" @click="send('Close')">← 返回工作区</ElButton>
-      <h1>工具助手</h1>
+      <h1>Agent 对话检索</h1>
       <fieldset :disabled="busy">
         <label>执行方式<select v-model="mode">
           <option value="auto">本机 Qwen 自动规划</option>
@@ -80,30 +108,31 @@ onMounted(()=>send('List'))
             <option value="">不使用知识库</option>
             <option v-for="lib in libraries" :key="lib.id" :value="lib.id">{{ lib.name }}</option>
           </select></label>
-          <label>任务或检索词<textarea v-model="query" rows="3" required maxlength="300"
-            placeholder="例如，先统计模拟案例数量，再列出案例"></textarea></label>
+          <ElButton native-type="button" :disabled="busy" @click="send('Close',{},true)">管理知识库</ElButton>
         </template>
-        <label v-if="mode!=='search'">模拟案例筛选<select v-model="kind">
+        <label v-if="mode!=='search'" class="filter">模拟案例筛选<select v-model="kind">
           <option value="">全部灾种</option><option v-for="k in kinds" :key="k">{{ k }}</option>
         </select></label>
         <div class="limits">
           <label>调用上限<input v-model.number="limit" type="number" min="1" max="3" required></label>
           <label>时间预算（秒）<input v-model.number="timeout" type="number" min="10" max="90" required></label>
         </div>
-        <ElButton type="primary" native-type="submit" :loading="busy">执行任务</ElButton>
+        <p class="help" v-if="!qwen">未检测到可用的 Qwen，仍可检索知识库或手动选择工具。</p>
       </fieldset>
-    </form>
+    </div>
     <div class="results">
-      <header>执行记录 <span aria-live="polite">{{ busy?'处理中…':status }}</span></header>
-      <p v-if="error && !editing" role="alert">{{ error }}</p>
-      <p v-if="task">{{ task }}</p>
-      <article v-if="!task">
-        <h2>从本地资料开始</h2>
-        <p>选择知识库并输入关键词，可查阅最多 3 条带页码的原文。筛选灾种请使用左侧下拉框。</p>
-        <p>自动规划需要本机 Ollama。也可以指定工具，直接查询最近 10 条模拟案例或按灾种统计。</p>
-        <p>助手只读查询。修改教学备注时，你可以先核对新旧内容，再决定是否保存。</p>
-      </article>
-      <article v-for="(step,i) in steps" :key="i">
+      <header>本地对话 <ElButton :disabled="busy||!turns.length" @click="turns=[];status='';error='';focusComposer()">清空对话</ElButton></header>
+      <div class="transcript" ref="transcript" role="log" aria-label="检索记录">
+        <div v-if="!turns.length && loaded" class="intro">
+          <h2>{{ !libraries.length?'先准备一份本地资料':'想查找什么资料？' }}</h2>
+          <p v-if="!libraries.length">选择「管理知识库」新建知识库并导入文档。也可以直接使用模拟案例工具。</p>
+          <p v-else>选择知识库，输入问题或关键词，查看最多 3 条带页码的原文。</p>
+          <p>每轮独立检索。只在当前页面保留最近 12 轮，返回工作区后清空。</p>
+        </div>
+        <div v-for="(turn,n) in turns" :key="n" class="turn">
+          <div class="question">{{ turn.question }}</div>
+          <p class="scope">{{ turn.scope }} · {{ turn.reason }}</p>
+          <article v-for="(step,i) in turn.steps" :key="i">
         <h2>{{ i+1 }}　{{ names[step.tool] }}</h2>
         <strong v-if="step.label">{{ step.label }}</strong>
         <p v-if="!step.rows.length">没有匹配记录</p>
@@ -117,11 +146,24 @@ onMounted(()=>send('List'))
             <b>{{ row.kind }} · {{ row.title }}</b>
             <p>模拟经度 {{ row.lon }}　模拟纬度 {{ row.lat }}</p>
             <p>{{ row.observations }}</p><p>备注　{{ row.note || '无' }}</p>
-            <ElButton link type="primary" :disabled="busy" @click="editing=row;note=row.note;error=''">修改备注</ElButton>
+            <ElButton v-if="n===turns.length-1 && !error" link type="primary" :disabled="busy" @click="editing=row;note=row.note;error=''">修改备注</ElButton>
           </template>
         </div>
       </article>
+        </div>
+      </div>
+      <div class="composer">
+        <p v-if="error && !editing" role="alert">{{ error }}</p>
+        <ElButton v-if="!loaded&&!busy" @click="send('List')">重试加载</ElButton>
+        <p aria-live="polite">{{ busy?'正在处理…':status||(missing?'请先选择知识库':typing?'Enter 发送，Shift + Enter 换行':'按所选条件查询模拟案例') }}</p>
+        <div class="composeBox">
+          <textarea v-if="typing" v-model="query" ref="input" rows="2" maxlength="300" required aria-label="检索问题"
+            :disabled="busy" @keydown.enter="enter" placeholder="输入问题，例如：滑坡监测采用了哪些方法？"></textarea>
+          <ElButton native-type="submit" type="primary" :loading="busy" :disabled="disabled">{{typing?'发送':'执行查询'}}</ElButton>
+        </div>
+      </div>
     </div>
+  </form>
     <ElDialog :model-value="!!editing" :show-close="false" :close-on-click-modal="false"
       :close-on-press-escape="false" width="480px" title="模拟案例 · 教学备注">
       <b>{{ editing?.title }}</b>
@@ -140,13 +182,25 @@ onMounted(()=>send('List'))
           @click="send('Propose',{id:editing?.id,note})">预览修改</ElButton>
       </template>
     </ElDialog>
-  </div>
 </template>
 
 <style scoped>
 .agent{display:grid;grid-template-columns:286px 1fr;height:100vh;background:#f2f6f4}
-form,.results{overflow:auto;padding:24px}
-form{background:#103e3c;color:white}
+.controls,.results{padding:24px;min-width:0;min-height:0}
+.controls{overflow:auto;background:#103e3c;color:white}
+.results{display:grid;grid-template-rows:auto 1fr auto;gap:16px}
+.transcript{overflow:auto;min-height:0;padding-right:8px}
+.intro{max-width:420px;margin:12vh auto 0}
+.intro h2{font-size:24px}
+.help{color:#c5e5d9}
+.question{margin-left:auto;max-width:85%;width:fit-content;background:#d2eee3;padding:12px 16px;border-radius:14px 14px 2px 14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.scope{text-align:right;font-size:13px}
+.turn{padding:8px 0 18px}
+.composer{background:white;border:1px solid #ccdcd6;padding:12px 16px;border-radius:12px}
+.composer:focus-within{border-color:#126b5b}
+.composer p{font-size:13px;margin:0}
+.composeBox{display:flex;align-items:end;justify-content:end;gap:12px}
+.composeBox textarea{resize:none;outline:none;border:none;padding:4px 0;font-size:16px}
 h1{font-size:24px;margin:20px 0}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 label{display:block;font-size:13px;color:#d0e6dc;margin-bottom:15px}
@@ -154,7 +208,7 @@ input,select,textarea{display:block;width:100%;border:1px solid #ccdcd6;border-r
 textarea{resize:vertical}
 .limits,header{display:flex;gap:14px}
 .limits label{width:50%}
-fieldset button{width:100%;background:#9de5c5;color:#123d36;border:0;font-weight:600;height:38px}
+fieldset button{width:100%;background:#9de5c5;color:#123d36;border:0;font-weight:600;height:38px;margin-bottom:16px}
 header{justify-content:space-between;font-size:20px;font-weight:600;align-items:center}
 span{font-size:14px;color:#126b5b}
 article{background:white;border:1px solid #dbe7e2;border-radius:10px;padding:20px;margin:18px 0}

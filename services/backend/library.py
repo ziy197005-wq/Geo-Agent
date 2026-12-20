@@ -166,6 +166,9 @@ class Library:
                 raise ValueError("名称或关联已存在，请检查回收站或更换名称") from None
 
     def execute(self, db, root, action, a, selected):
+        if action == "listNames":
+            return {"libraries": db.execute(
+                "SELECT id,name FROM libraries WHERE NOT deleted ORDER BY created").fetchall()}
         if action.startswith("research"):
             return research.command(db, root, action, a)
         if action.startswith("eval"):

@@ -83,7 +83,7 @@ async function confirm() {
   }
 }
 onMounted(()=>work('读取资料',async()=>{
-  libs.value=(await api<{libraries:{id:string;name:string}[]}>('evalLibraries')).libraries
+  libs.value=(await api<{libraries:{id:string;name:string}[]}>('listNames')).libraries
   kb.value=libs.value[0]?.id||''
   await load()
 }))

@@ -150,9 +150,7 @@ class LocalAgent:
 
             self.guard()
             if action == "agentList":
-                rows = library.command(root, "list", {})["libraries"]
-                return {"libraries": [{"id": r["id"], "name": r["name"]}
-                                      for r in rows if not r["deleted"]], "kinds": KINDS}
+                return {**library.command(root, "listNames", {}), "kinds": KINDS}
             if action != "agentRun" or set(args) - {"mode", "query", "kb", "kind", "limit", "timeout"}:
                 raise ValueError("不支持该操作或参数")
             mode, query = args.get("mode", "auto"), args.get("query", "").strip()
