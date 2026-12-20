@@ -136,7 +136,7 @@ onMounted(()=>run('读取索引',async()=>{state.value=await call<IndexState>('i
           </template>
         </span>
       </div>
-      <p>需要 Docker Desktop 和本机 Milvus 2.6.6 镜像。只操作 GeoRAG 容器。用完请先停止服务再退出。</p>
+      <p>需要 Docker Desktop 和本机 Milvus 2.6.6。停止前请确认其他程序没有使用当前向量服务。</p>
       <div class="buttons">
         <ElButton :disabled="!!task" @click="service(true)">启动向量服务</ElButton>
         <ElButton :disabled="!!task||!state.indexed" @click="audit">核对向量条数</ElButton>

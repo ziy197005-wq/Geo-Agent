@@ -19,6 +19,7 @@ function settings() {
 }
 
 interface Status {
+  edu?: boolean
   memory: number; heavyAllowed: boolean; ollama: boolean; qwen: boolean
   bge: boolean; postgres: boolean; milvus: boolean; docker: boolean; wsl: boolean
 }
@@ -43,8 +44,8 @@ const rows = computed(() => {
     ['Ollama', '本地模型服务', s.ollama, s.ollama ? '已连接' : '未连接'],
     ['本地模型', 'Qwen3.5 2B  /  BGE-M3', s.qwen && s.bge,
      !s.ollama ? '待检查' : [s.qwen,s.bge].filter(Boolean).length + ' / 2 已安装'],
-    ['PostgreSQL', '内置知识库数据库', s.postgres, s.postgres ? '按需启动' : '未就绪'],
-    ['Milvus', '隔离向量服务', s.milvus, s.milvus ? '已连接' : '未连接']
+    ['PostgreSQL', s.edu?'edu_rag · 15433':'内置知识库数据库', s.postgres, s.postgres ? (s.edu?'已连接':'按需启动') : '未就绪'],
+    ['Milvus', s.edu?'edu_rag · 19530':'隔离向量服务', s.milvus, s.milvus ? '已连接' : '未连接']
   ] as const
 })
 
@@ -63,6 +64,12 @@ function refresh(first = false) {
     if (first && config.value.configured) step.value = 2
     status.value = await invoke<Status>('probe')
     if(first && verified.value && status.value.postgres && status.value.heavyAllowed) home()
+  })
+}
+function startDatabase() {
+  run(async()=>{
+    await invoke('library',{action:'startDatabase',args:{}})
+    status.value=await invoke<Status>('probe')
   })
 }
 function choose() {
@@ -117,7 +124,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　1.0.0-rc.3</small>
+      <small>GeoRAG Desktop　1.0.0-rc.4</small>
     </aside>
     <section :class="{verification:step===2}">
       <header><h1>{{ labels[step] }}</h1>
@@ -144,7 +151,7 @@ onMounted(() => refresh(true))
           <p v-if="status && step===0">模型和数据库可稍后连接，不影响数据目录初始化。</p>
           <template v-if="step===2 && !busy">
             <p v-if="ready" class="ok">验证通过。点击「完成」进入 Agent 对话检索。{{ status?.qwen ? '' : '当前可用本地关键词检索。' }}</p>
-            <p v-else-if="verified && !status?.postgres">未找到内置数据库组件，请检查安装是否完整。</p>
+            <p v-else-if="verified && !status?.postgres">{{status?.edu?'请先打开 Docker Desktop，再手动启动知识库数据库。':'未找到内置数据库组件，请检查安装是否完整。'}}</p>
             <p v-else-if="verified">可用内存低于 3 GiB，请释放内存后重新检查。</p>
           </template>
         </template>
@@ -157,7 +164,9 @@ onMounted(() => refresh(true))
           {{ config?.configured ? '返回工作区' : '下一步' }}
         </ElButton>
         <ElButton v-if="step===1" type="primary" :loading="busy" @click="save">确认并初始化</ElButton>
-        <ElButton v-if="step===2" type="primary" :disabled="!ready" @click="home()">完成</ElButton>
+        <ElButton v-if="step===2 && status?.edu && !status.postgres" type="primary"
+          :disabled="busy || !status.heavyAllowed || !status.docker" @click="startDatabase">启动 PostgreSQL</ElButton>
+        <ElButton v-else-if="step===2" type="primary" :disabled="!ready" @click="home()">完成</ElButton>
       </footer>
     </section>
   </main>

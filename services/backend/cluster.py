@@ -1,5 +1,6 @@
 """Private PostgreSQL cluster, started only when the library is opened."""
 import ctypes as ct
+import json
 import os
 import secrets
 import socket
@@ -38,9 +39,20 @@ def binaries():
             "apps/desktop/node_modules/@embedded-postgres/windows-x64/native/bin")
 
 
+def edu_root():
+    config = Path(os.environ.get("LOCALAPPDATA", ".")) / "org.georag.desktop/data.path"
+    if config.is_file():
+        root = Path(config.read_text("utf8").strip())
+        if root.is_absolute() and not root.drive.startswith("\\\\") and (root / "edu.pg").is_file():
+            return root
+    return None
+
+
 class Cluster:
-    def __init__(self, root):
+    def __init__(self, root, *, simulation=False):
         self.root = root
+        self.simulation = simulation
+        self.edu = None
         self.home = root / "postgres17"
         self.started = False
 
@@ -52,6 +64,19 @@ class Cluster:
                        env=env, creationflags=subprocess.CREATE_NO_WINDOW)
 
     def start(self):
+        workspace = self.root.parent if self.simulation else self.root
+        marker = workspace / "edu.pg"
+        if marker.exists():
+            if workspace != edu_root() or marker.is_symlink():
+                raise ValueError("请使用已迁移的本机工作区")
+            try:
+                credentials = json.loads(protect(marker.read_bytes(), True))
+                self.password = credentials["georag"]
+                self.port = 15433
+                self.edu = credentials
+                return
+            except (KeyError, TypeError, OSError, ValueError) as exc:
+                raise ValueError("无法读取 edu_rag 本机凭据，请检查 Windows 账户及工作区") from exc
         if not self.home.exists():
             temp = self.root / ("tmp/cluster-" + uuid4().hex)
             temp.mkdir()
@@ -76,6 +101,15 @@ class Cluster:
         self.password = secret
 
     def connect(self, dbname="postgres", user="georag", password=None):
+        if self.edu is not None:
+            if self.simulation:
+                if dbname != "georag_sim" or user not in ("sim_reader", "sim_writer"):
+                    raise ValueError("模拟库仅允许专用角色访问")
+            elif dbname == "postgres" and user == "georag":
+                dbname = "georag"
+            else:
+                raise ValueError("知识库仅允许专用角色访问")
+            password = self.edu[user]
         return psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=self.port,
                                user=user, password=password or self.password, dbname=dbname,
                                sslmode="disable", connect_timeout=4, row_factory=dict_row,

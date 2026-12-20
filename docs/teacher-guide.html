@@ -23,8 +23,11 @@ kbd{padding:2px 5px;border:1px solid #aec9bd;border-radius:4px}
 @media print{main{padding:0}header{color:#103e3c;background:none;padding:0}header span{color:inherit}h2,h3{break-after:avoid}li,tr,aside{break-inside:avoid}}
 </style>
 <main>
-<header><span>GeoRAG Desktop　/　1.0.0-rc.3　内部试用</span>
+<header><span>GeoRAG Desktop　/　1.0.0-rc.4　内部试用</span>
 <h1>教师使用手册</h1><p>从一份本地文档开始，查找原文、核对出处、整理研究资料。</p></header>
+<h2>已迁移到 edu_rag 的电脑</h2>
+<p>请只使用 RC4 或兼容的新版程序。先手动打开 Docker Desktop，再打开 GeoRAG，在第三步点击「启动 PostgreSQL」，检查通过后点击「完成」。只做关键词检索时不必启动其他服务。语义检索需要另行打开 Ollama，并在「检索与问答」中启动向量服务。Attu 仅用于管理，可在 Docker Desktop 单独启动。请勿启动整个项目，以免同时启动 MySQL 和 Redis。</p>
+<p>退出软件不会关闭共享的数据库服务。用完后确认没有其他程序在使用，再从 Docker Desktop 停止服务。请保留本机数据目录、加密凭据和数据库卷。以下首次初始化步骤适用于新电脑。</p>
 <h2>第一次使用</h2>
 <ol>
 <li>使用 Windows 64 位电脑，确认已安装 WebView2 Runtime。安装包未签名，请由管理员核对来源及校验值。关闭旧版并保留原始资料和备份，再运行安装程序。遇到安全策略拦截时联系管理员。</li>

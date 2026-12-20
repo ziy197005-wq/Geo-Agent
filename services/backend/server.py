@@ -18,6 +18,8 @@ if not getattr(sys, "frozen", False):
 from library import Library
 from simulation import Simulation
 from agent import LocalAgent
+from cluster import Cluster, edu_root
+import psycopg
 import local_models
 
 
@@ -51,6 +53,15 @@ def local_json(port, route):
 
 
 def postgres():
+    root = edu_root()
+    if root:
+        try:
+            cluster = Cluster(root)
+            cluster.start()
+            with cluster.connect() as db:
+                return bool(db.execute("SELECT 1 FROM libraries LIMIT 1").description)
+        except (ValueError, OSError, psycopg.Error):
+            return False
     # Our private cluster uses an ephemeral port. Check the bundled executables before setup.
     from cluster import binaries
     folder = binaries()
@@ -84,7 +95,7 @@ def diagnose():
     docker = ct_docker_ready()
     return dict(memory=memory, heavyAllowed=memory >= 3072, docker=bool(docker), wsl=has_wsl2(),
                 ollama=isinstance(models, list), qwen="qwen3.5:2b" in names,
-                bge="bge-m3:latest" in names, postgres=postgres(), milvus=milvus)
+                bge="bge-m3:latest" in names, postgres=postgres(), milvus=milvus, edu=bool(edu_root()))
 
 
 def milvus_ready():
@@ -121,6 +132,10 @@ def create_app(secret):
             raise HTTPException(status_code=401)
         try:
             action = body["action"]
+            if action == "startDatabase":
+                if free_mib() < 3072 or Path(body["root"]) != edu_root():
+                    raise ValueError("请确认 edu_rag 配置和 3 GiB 可用内存")
+                return local_models.edu_service("postgres", True)
             if action.startswith("agent"):
                 with library.lock:
                     if library.cluster or simulation.cluster:

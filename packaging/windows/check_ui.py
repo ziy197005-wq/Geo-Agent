@@ -8,14 +8,17 @@ DIST = Path(__file__).resolve().parents[2]/"apps/desktop/dist/assets"
 EDGE = Path(os.environ["ProgramFiles(x86)"])/"Microsoft/Edge/Application/msedge.exe"
 BRIDGE = """
 let saved=false, healthy=true, valid=true, postgres=true, calls=0, probes=0, failure=false;
+const edu=saved==='edu'
+if(edu){saved=true;postgres=false}
 window.__TAURI_INTERNALS__={invoke:async(cmd,p)=>{
   if(cmd==='settings') return {configured:saved,valid,path:'D:/Temporary'};
   if(cmd==='save') {saved=true;return}
   if(cmd==='probe') {
     probes++;
     if(failure) throw Error('probe failed');
-    return {memory:healthy?4096:1024,heavyAllowed:healthy,postgres,qwen:false,ollama:false};
+    return {memory:healthy?4096:1024,heavyAllowed:healthy,postgres,qwen:false,ollama:false,edu,docker:edu};
   }
+  if(cmd==='library'&&p.action==='startDatabase'&&edu){postgres=true;return {}}
   if(cmd==='library'&&p.action==='agentList') return {libraries:[
     {id:'abc',name:'原库',documents:1,demo:false},
     {id:'def',name:'随机测试库',documents:50,demo:true}
@@ -48,6 +51,11 @@ window.addEventListener('load',async()=>{
  try {
    await tick()
    if(saved) {
+     if(edu){
+       ok(!postgres && !button('完成') && button('启动 PostgreSQL'),'unexpected auto-start')
+       await click('启动 PostgreSQL')
+       await click('完成')
+     }
      ok(document.querySelector('.agent') && button('打开知识库') && !button('完成'),'existing workspace')
      document.body.textContent='GEORAG_UI_OK'
      return
@@ -130,5 +138,5 @@ def smoke(saved):
 
 
 if __name__ == "__main__":
-    for state in ("false","true"):
+    for state in ("false","true","'edu'"):
         smoke(state)
