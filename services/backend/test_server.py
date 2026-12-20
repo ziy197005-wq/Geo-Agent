@@ -90,6 +90,23 @@ class Tests(unittest.TestCase):
                 self.assertEqual(request("indexState",kb=kb)["indexed"], 0)
             finally:
                 request("close")
+            try:
+                self.assertEqual(request("simList")["total"], 0)
+                self.assertTrue((root/"simulation/postgres17/data/PG_VERSION").is_file())
+                if os.getenv("GEORAG_SIM_LIVE") == "1":
+                    draft = request("simPreview",kind="崩塌",seed=42)["draft"]
+                    self.assertEqual(request("simList")["total"], 0)
+                    row = request("simSave",id=draft["id"])["rows"][0]
+                    self.assertTrue(row["simulated"])
+                    self.assertEqual(row["coordinate_source"], "program")
+                    request("simClose")
+                    self.assertEqual(request("simList")["rows"][0]["id"], draft["id"])
+                    name = request("simExport",id=draft["id"])["filename"]
+                    exported = json.loads((root/"exports"/name).read_text("utf8"))
+                    self.assertEqual(exported["lon"],draft["lon"])
+                    self.assertIn("模拟",exported["label"])
+            finally:
+                request("simClose")
 
 
 if __name__ == "__main__":

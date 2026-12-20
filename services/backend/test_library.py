@@ -49,7 +49,7 @@ class Documents(unittest.TestCase):
 def workspace(path):
     path.mkdir()
     (path/".georag-root").touch()
-    for name in ["originals","tmp","backups"]:
+    for name in ["originals","tmp","backups","exports","logs","manifests"]:
         (path/name).mkdir()
     return path
 
