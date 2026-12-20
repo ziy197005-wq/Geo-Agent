@@ -42,6 +42,7 @@ def prepare():
                     "--distpath", str(root/"binaries"), "--hidden-import", "uvicorn.logging",
                     "--paths", "services/backend", "--add-binary", str(native / "libexpat.dll") + ";.",
                     "--add-data", "infra/compose.yaml;infra",
+                    "--copy-metadata", "langchain-core", "--copy-metadata", "langgraph",
                     "services/backend/server.py"], check=True)
 
 
