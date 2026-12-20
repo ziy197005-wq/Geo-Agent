@@ -157,7 +157,7 @@ class Tests(unittest.TestCase):
             finally:
                 request("close")
             choices = request("agentList")["libraries"]
-            self.assertEqual(choices, [{"id":kb, "name":"模拟测试"}])
+            self.assertEqual(choices, [{"id":kb, "name":"模拟测试","documents":1,"demo":False}])
             result = request("agentRun", mode="search", kb=kb, query="合成案例")
             self.assertEqual(result["steps"][0]["rows"][0]["title"], "demo.txt")
             self.assertIn("修改备注", result["steps"][0]["rows"][0]["text"])

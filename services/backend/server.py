@@ -109,6 +109,7 @@ def create_app(secret):
     @asynccontextmanager
     async def lifespan(app):
         yield
+        agent.close()
         simulation.close()
         library.close()
 
@@ -125,6 +126,9 @@ def create_app(secret):
                     if library.cluster or simulation.cluster:
                         raise ValueError("请先退出知识库和模拟案例")
                     return agent.command(Path(body["root"]), action, body["args"])
+            if agent.catalogue.cluster:
+                with library.lock:
+                    agent.close()
             if action.startswith("sim"):
                 with library.lock:
                     if action != "simClose" and (not simulation.cluster or action == "simPreview") and free_mib() < 3072:

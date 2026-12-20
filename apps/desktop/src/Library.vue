@@ -7,7 +7,7 @@ import 'element-plus/theme-chalk/el-icon.css'
 import { invoke } from '@tauri-apps/api/core'
 import Retrieval from './Retrieval.vue'
 
-interface KB { id:string; name:string; note:string; deleted:boolean }
+interface KB { id:string; name:string; note:string; deleted:boolean; demo:boolean }
 interface Options { size:number; overlap:number; parent:number }
 interface Doc { kb:string; doc:string; active:string; title:string; rev:number; count:number; stamp:string; deleted:boolean; options:Options }
 interface Version { id:string; rev:number; title:string; digest:string; stamp:string }
@@ -16,8 +16,9 @@ interface Preview { key:string; title:string; duplicate:boolean; count:number; d
 interface Reply extends Partial<Preview> {
   cancelled?:boolean; current?:string; libraries?:KB[]; files?:Doc[]; history?:Version[]; filename?:string
 }
-const emit = defineEmits<{exit:[]}>()
-const all = ref<KB[]>([]), docs = ref<Doc[]>([]), current = ref('')
+const props = defineProps<{selected:string}>()
+const emit = defineEmits<{exit:[id:string]}>()
+const all = ref<KB[]>([]), docs = ref<Doc[]>([]), current = ref(props.selected)
 const busy = ref(false), ready = ref(false), trash = ref(false)
 const searching = ref(false)
 const modal = ref(''), failure = ref(''), notice = ref(''), term = ref('')
@@ -32,7 +33,7 @@ const removed = computed(() => all.value.filter(k=>k.deleted))
 const recycled = computed(() => docs.value.filter(d=>d.deleted && active.value.some(k=>k.id===d.kb)))
 const visible = computed(() => docs.value.filter(d=>!d.deleted && d.kb===current.value &&
   d.title.toLowerCase().includes(term.value.trim().toLowerCase())))
-const destinations = computed(() => active.value.filter(k=>!docs.value.some(d=>d.kb===k.id && d.doc===file.value?.doc)))
+const destinations = computed(() => active.value.filter(k=>!k.demo&&!docs.value.some(d=>d.kb===k.id && d.doc===file.value?.doc)))
 const dirty = computed(() => confirmed.value!==JSON.stringify(opts.value))
 
 async function send(action:string, args:Record<string,unknown>={}, done?:(r:Reply)=>void) {
@@ -101,7 +102,7 @@ function closeModal() {
   modal.value=failure.value=''
 }
 function leave() {
-  send('close',{},()=>emit('exit'))
+  send('close',{},()=>emit('exit',current.value))
 }
 onMounted(()=>send('list'))
 </script>
@@ -118,7 +119,7 @@ onMounted(()=>send('list'))
       </div>
       <button :class="{chosen:trash}" :disabled="busy||!ready" @click="searching=false;trash=true;notice=failure=''">回收站　{{ removed.length+recycled.length }}</button>
       <button :disabled="busy||!ready" @click="searching=false;modal='备份与恢复'">备份与恢复</button>
-      <button :disabled="busy" @click="leave">‹　返回环境检查</button>
+      <button :disabled="busy" @click="leave">‹　返回工作区</button>
     </nav>
     <Retrieval v-if="searching && kb" :key="kb.id" :kb="kb" :files="docs.filter(d=>d.kb===current&&!d.deleted)"
       @busy="busy=$event" @close="searching=false"/>
@@ -126,9 +127,9 @@ onMounted(()=>send('list'))
       <div class="line">
         <h1>{{ trash?'回收站':kb?.name||'知识库' }}</h1>
         <template v-if="!trash&&kb">
-          <ElButton :disabled="busy" @click="edit(false)">编辑</ElButton>
+          <ElButton v-if="!kb.demo" :disabled="busy" @click="edit(false)">编辑</ElButton>
           <ElButton :disabled="busy" @click="toggle(kb)">删除</ElButton>
-          <ElButton type="primary" :disabled="busy" @click="importDoc()">＋ 导入文档</ElButton>
+          <ElButton v-if="!kb.demo" type="primary" :disabled="busy" @click="importDoc()">＋ 导入文档</ElButton>
           <ElButton type="primary" :disabled="busy" @click="searching=true">检索与问答</ElButton>
         </template>
       </div>
@@ -155,8 +156,8 @@ onMounted(()=>send('list'))
           <p>版本 {{ d.rev }}　 ·　{{ d.count }} 个切片　 ·　{{ d.options.parent?'父子块':'普通切片' }}　 ·　{{ d.stamp }}</p>
           <div class="links">
             <button :disabled="busy" @click="openFile(d,'历史版本')">历史版本</button>
-            <button :disabled="busy" @click="importDoc(d)">上传新版本</button>
-            <button :disabled="busy" @click="openFile(d,'关联到其他库')">关联到其他库</button>
+            <button v-if="!kb.demo" :disabled="busy" @click="importDoc(d)">上传新版本</button>
+            <button v-if="!kb.demo" :disabled="busy" @click="openFile(d,'关联到其他库')">关联到其他库</button>
             <button :disabled="busy" @click="toggle(d)">移入回收站</button>
           </div>
         </div>

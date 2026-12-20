@@ -16,11 +16,18 @@ window.__TAURI_INTERNALS__={invoke:async(cmd,p)=>{
     if(failure) throw Error('probe failed');
     return {memory:healthy?4096:1024,heavyAllowed:healthy,postgres,qwen:false,ollama:false};
   }
-  if(cmd==='library'&&p.action==='agentList') return {libraries:[{id:'abc',name:'测试库'}],kinds:[]};
+  if(cmd==='library'&&p.action==='agentList') return {libraries:[
+    {id:'abc',name:'原库',documents:1,demo:false},
+    {id:'def',name:'随机测试库',documents:50,demo:true}
+  ],kinds:[]};
+  if(cmd==='library'&&p.action==='list') return {libraries:[{id:'abc',name:'原库'},{id:'def',name:'随机测试库',demo:true}],files:[]};
+  if(cmd==='library'&&['evalLibraries','listNames'].includes(p.action)) return {libraries:[]};
+  if(cmd==='library'&&p.action==='simList') return {rows:[],total:0,page:1};
+  if(cmd==='library'&&['close','simClose'].includes(p.action)) return {};
   if(cmd==='library'&&p.action==='agentClose') return {};
   if(cmd==='library'&&p.action==='agentRun'){
     const args=p.args;
-    if(args.kb!=='abc'||args.mode!=='search'||!args.query) throw Error('wrong tool');
+    if(args.kb!==(args.query.includes('GEO001')?'def':'abc')||args.mode!=='search'||!args.query) throw Error('wrong tool');
     calls++;
     return {reason:'done',steps:[{tool:'search',rows:[
       {title:'资料甲',rev:1,page:3,start:1,end:5,text:'命中'+args.query}
@@ -33,15 +40,21 @@ TEST = """
 window.addEventListener('load',async()=>{
  const tick=()=>new Promise(res=>setTimeout(res,60))
  const ok=(value,msg)=>{if(!value)throw Error(msg)}
- const button=name=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===name)
+ const button=name=>Array.from(document.querySelectorAll('button')).find(x=>x.offsetWidth&&x.textContent.trim().endsWith(name))
  const click=async name=>{const btn=button(name);ok(btn&&!btn.disabled,name);btn.click();await tick()}
  try {
    await tick()
+   if(saved) {
+     ok(document.querySelector('.agent') && button('打开知识库') && !button('完成'),'existing workspace')
+     document.body.textContent='GEORAG_UI_OK'
+     return
+   }
    ok(!button('完成'),'early finish')
    await click('下一步')
    ok(!button('完成'),'directory step')
    await click('确认并初始化')
    ok(probes===2,'missing recheck')
+   ok(!button('打开知识库')&&!button('模拟案例')&&!button('评估实验')&&!button('研究资料'),'modules on setup')
    ok(button('完成').getBoundingClientRect().bottom<=innerHeight,'hidden finish')
    healthy=false; await click('重新检查');ok(button('完成').disabled,'low memory')
    healthy=true;valid=false;await click('重新检查');ok(button('完成').disabled,'invalid path')
@@ -65,23 +78,31 @@ window.addEventListener('load',async()=>{
    }
    ok(document.querySelectorAll('.turn').length===12,'turn limit')
    ok(document.body.innerText.includes('第 3 页'),'citation')
+   for(const module of ['打开知识库','模拟案例','评估实验','研究资料']){
+     await click(module); await click('返回工作区')
+     ok(button('发送') && document.querySelectorAll('.turn').length===12,'return '+module)
+   }
+   await click('试查 GEO001')
+   ok(document.body.innerText.includes('50 份资料'),'document count')
+   await click('发送')
+   ok(calls===14 && document.body.innerText.includes('命中GEO001'),'demo')
    await click('清空对话')
    ok(!document.querySelector('.turn'),'clear')
-   await click('← 返回工作区');ok(button('完成'),'return')
+   await click('环境设置');ok(button('完成'),'return')
    document.body.textContent='GEORAG_UI_OK'
  }catch(e){document.body.textContent='GEORAG_UI_ERROR '+e.message}
 })
 """
 
 
-def main():
+def smoke(saved):
     js, = DIST.glob("index-*.js")
     css, = DIST.glob("index-*.css")
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         page = root/"smoke.html"
         page.write_text('<!DOCTYPE html><meta charset="utf-8"><style>'+css.read_text("utf8")+
-                        '</style><div id="app"></div><script>'+BRIDGE+TEST+
+                        '</style><div id="app"></div><script>'+BRIDGE.replace("saved=false", "saved="+saved)+TEST+
                         '</script><script type="module">'+js.read_text("utf8").replace("</script", "<\\/script")+
                         "</script>", encoding="utf8")
         result = subprocess.run([EDGE, "--headless", "--disable-gpu", "--disable-background-networking",
@@ -93,8 +114,9 @@ def main():
         body = result.stdout.decode("utf8", "replace").split("<body>")[-1]
         if not body.startswith("GEORAG_UI_OK"):
             raise RuntimeError(body[:350])
-        print("GEORAG_UI_OK")
+        print("GEORAG_UI_OK saved="+saved)
 
 
 if __name__ == "__main__":
-    main()
+    for state in ("false","true"):
+        smoke(state)
