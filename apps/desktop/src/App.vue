@@ -5,6 +5,8 @@ import { invoke } from '@tauri-apps/api/core'
 import Library from './Library.vue'
 import Simulation from './Simulation.vue'
 import Agent from './Agent.vue'
+import Evaluation from './Evaluation.vue'
+const evalOpen = ref(false)
 const agentOpen = ref(false)
 const simOpen = ref(false)
 
@@ -78,6 +80,7 @@ onMounted(() => refresh(true))
   <Library v-if="libraryOpen" @exit="libraryOpen=false;refresh()" />
   <Simulation v-else-if="simOpen" @exit="simOpen=false;refresh()"/>
   <Agent v-else-if="agentOpen" @exit="agentOpen=false;refresh()"/>
+  <Evaluation v-else-if="evalOpen" @exit="evalOpen=false;refresh()"/>
   <main v-else>
     <aside>
       <div class="brand">
@@ -101,7 +104,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　0.5.0</small>
+      <small>GeoRAG Desktop　0.6.0</small>
     </aside>
     <section>
       <header><h1>{{ labels[step] }}</h1>
@@ -137,6 +140,7 @@ onMounted(() => refresh(true))
           {{ config?.configured ? '返回工作区' : '下一步' }}
         </ElButton>
         <ElButton v-if="step===1" type="primary" :loading="busy" @click="save">确认并初始化</ElButton>
+        <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="evalOpen=true">评估实验</ElButton>
         <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="agentOpen=true">工具助手</ElButton>
         <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="simOpen=true">模拟案例</ElButton>
         <ElButton v-if="step===2" type="primary" :disabled="busy || !config?.valid" @click="libraryOpen=true">打开知识库</ElButton>
