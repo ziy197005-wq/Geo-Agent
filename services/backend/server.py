@@ -132,10 +132,25 @@ def create_app(secret):
             raise HTTPException(status_code=401)
         try:
             action = body["action"]
-            if action == "startDatabase":
-                if free_mib() < 3072 or Path(body["root"]) != edu_root():
-                    raise ValueError("请确认 edu_rag 配置和 3 GiB 可用内存")
-                return local_models.edu_service("postgres", True)
+            if action == "resources":
+                return {"memory": free_mib()}
+            if action == "serviceStatus":
+                edu = Path(body["root"]) == edu_root()
+                services = local_models.edu_snapshot() if edu else {}
+                return dict(edu=edu, services=services, memory=free_mib(), docker=ct_docker_ready())
+            if action in ("startDatabase", "serviceControl"):
+                args = body["args"] if action == "serviceControl" else dict(service="postgres", start=True)
+                start = args.get("start")
+                if Path(body["root"]) != edu_root() or type(start) is not bool:
+                    raise ValueError("请确认 edu_rag 工作区及操作")
+                if not start and args.get("confirmed") is not True:
+                    raise ValueError("请先确认停止共享服务")
+                with library.lock:
+                    if start and free_mib() < 3072:
+                        raise ValueError("可用内存不足 3 GiB，已暂停启动")
+                    if not start and (library.cluster or simulation.cluster or agent.catalogue.cluster):
+                        raise ValueError("请先关闭正在使用的工作区会话")
+                    return local_models.edu_service(args.get("service"), start)
             if action.startswith("agent"):
                 with library.lock:
                     if library.cluster or simulation.cluster:
@@ -167,6 +182,8 @@ def create_app(secret):
                 library.close()
                 return {}
             if action in ("startVectors", "stopVectors"):
+                if action == "stopVectors" and body["args"].get("confirmed") is not True:
+                    return {"error": "请先确认停止向量服务"}
                 if action == "startVectors" and free_mib() < 3072:
                     return {"error": "启动向量服务需至少 3 GiB 可用内存"}
                 with library.lock:

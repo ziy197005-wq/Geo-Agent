@@ -17,7 +17,8 @@ const modules=[
   {id:'library',label:'打开知识库',icon:'M3 5h6l3 3h9v12H3z M3 11h18'},
   {id:'simulation',label:'模拟案例',icon:'M2 19 9 5l4 8 3-5 6 11z M7 10l2 1 2-1'},
   {id:'evaluation',label:'评估实验',icon:'M3 3v18h18 M8 16v-5 M13 16V6 M18 16V9'},
-  {id:'research',label:'研究资料',icon:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5'}
+  {id:'research',label:'研究资料',icon:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5'},
+  {id:'services',label:'服务与存储',icon:'M3 4h18v6H3z M3 14h18v6H3z M6 7h2 M6 17h2'}
 ] as const
 type Panel=typeof modules[number]['id']
 const props=defineProps<{qwen:boolean;active:boolean;selected:string}>()

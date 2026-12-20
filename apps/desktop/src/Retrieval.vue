@@ -54,9 +54,10 @@ async function run(label:string, work:()=>Promise<void>){
   finally { task.value='';emit('busy',false) }
 }
 function service(start:boolean) {
+  if(!start && !window.confirm('停止 Milvus 将中断其他程序的向量检索，确认停止？')) return
   run(start?'启动服务':'停止服务',async()=>{
     clearAudit()
-    await call(start?'startVectors':'stopVectors')
+    await call(start?'startVectors':'stopVectors',{confirmed:!start})
     notice.value=start?'向量服务已启动，可构建索引。':'向量服务已停止，索引保留。'
   })
 }

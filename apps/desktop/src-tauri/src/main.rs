@@ -171,6 +171,56 @@ fn data_path(config: &Path) -> Result<PathBuf> {
     Ok(PathBuf::from(path))
 }
 
+fn destination(root: &Path, target: &str) -> Result<PathBuf> {
+    local_drive(root)?;
+    if !root.join(".georag-root").is_file() {
+        return Err("找不到原工作区".into());
+    }
+    let path = match target {
+        "root" => root.to_owned(),
+        "originals" | "exports" | "backups" | "logs" => root.join(target),
+        _ => return Err("不支持的位置".into()),
+    };
+    local_drive(&path)?;
+    if !path.is_dir() {
+        return Err("目录不存在，请检查数据盘".into());
+    }
+    Ok(path)
+}
+
+#[tauri::command]
+fn open_location(state: State<Desktop>, target: String) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: isize,
+            verb: *const u16,
+            file: *const u16,
+            args: *const u16,
+            dir: *const u16,
+            show: i32,
+        ) -> isize;
+    }
+    let root = data_path(&state.config)?;
+    let path = if target == "attu" {
+        destination(&root, "root")?;
+        if !root.join("edu.pg").is_file() {
+            return Err("未配置 edu_rag".into());
+        }
+        PathBuf::from("http://127.0.0.1:3010/#/connect?address=milvus%3A19530&database=default&auto_connect=true&readonly_mode=true")
+    } else {
+        destination(&root, &target)?
+    };
+    let file: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let null = std::ptr::null();
+    // Only an existing fixed-drive directory or the fixed loopback Attu URL.
+    if unsafe { ShellExecuteW(0, null, file.as_ptr(), null, null, 1) } <= 32 {
+        return Err("无法打开，请检查资源管理器或默认浏览器".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn settings(state: State<Desktop>) -> Result<Value> {
     let configured = state.config.try_exists().map_err(err)?;
@@ -306,7 +356,12 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            settings, choose, save, probe, library
+            settings,
+            choose,
+            save,
+            probe,
+            library,
+            open_location
         ])
         .build(tauri::generate_context!())
         .expect("无法启动，检查是否已打开 GeoRAG 或目录不可写")
@@ -331,6 +386,20 @@ mod tests {
         initialize(&config, &target).unwrap();
         assert_eq!(data_path(&config).unwrap(), target);
         assert!(target.join("originals").is_dir());
+        assert_eq!(destination(&target, "root").unwrap(), target);
+        assert_eq!(
+            destination(&target, "exports").unwrap(),
+            target.join("exports")
+        );
+        for name in [
+            "..",
+            "backups/..",
+            "edu.pg",
+            "postgres17",
+            "https://example.org",
+        ] {
+            assert!(destination(&target, name).is_err());
+        }
         assert!(initialize(&config, &root.join("other")).is_err());
         assert!(validate(&target).is_err());
         assert!(validate(Path::new(r"\\server\remote")).is_err());

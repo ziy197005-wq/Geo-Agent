@@ -14,22 +14,51 @@ CHAT = "qwen3.5:2b"
 DOCKER = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Docker/Docker/resources/bin/docker.exe"
 CONTAINER = "georag-vectors-1"
 PIPE = "npipe:////./pipe/dockerDesktopLinuxEngine"
+EDU_SERVICES = ("postgres", "milvus", "attu")
+
+
+def edu_snapshot():
+    """Only read selected metadata. Docker environment variables may contain secrets."""
+    fields = ('{{.Name}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|'
+              '{{.HostConfig.RestartPolicy.Name}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{range .Mounts}}'
+              '{{if eq .Destination "/var/lib/milvus"}}{{.Source}}{{end}}'
+              '{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')
+    if not edu_root():
+        return {}
+    try:
+        output = subprocess.run(
+            [DOCKER, "--host", PIPE, "inspect", "--format", fields,
+             *["edu_rag-" + service + "-1" for service in EDU_SERVICES]],
+            capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    services = {}
+    for row in output.stdout.decode("utf8", "replace").splitlines():
+        name, status, health, restart, code, oom, storage = row.split("|", 6)
+        for service in EDU_SERVICES:
+            if name == "/edu_rag-" + service + "-1":
+                services[service] = dict(status=status, health=health, restart=restart, storage=storage,
+                                         exitCode=int(code), oom=oom == "true")
+    return services
 
 
 def edu_service(service, start):
-    if service not in ("milvus", "postgres") or not edu_root():
+    if service not in EDU_SERVICES or type(start) is not bool or not edu_root():
         raise ValueError("未配置 edu_rag")
     name = "edu_rag-" + service + "-1"
     command = [DOCKER, "--host", PIPE]
     try:
-        subprocess.run([*command, "start" if start else "stop", name],
+        operation = ["start"] if start else ["stop", "--timeout", "45"]
+        subprocess.run([*command, *operation, name],
                        check=True, timeout=65, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
         if start:
             import time
+            field = "{{.State.Status}}" if service == "attu" else "{{.State.Health.Status}}"
+            expected = b"running" if service == "attu" else b"healthy"
             for _ in range(24):
-                state = subprocess.run([*command, "inspect", "--format", "{{.State.Health.Status}}", name],
+                state = subprocess.run([*command, "inspect", "--format", field, name],
                                        capture_output=True, check=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
-                if state.stdout.strip() == b"healthy":
+                if state.stdout.strip() == expected:
                     break
                 time.sleep(1)
             else:
