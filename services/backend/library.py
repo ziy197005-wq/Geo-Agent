@@ -15,6 +15,7 @@ from psycopg.types.json import Jsonb
 from cluster import Cluster, protect
 from documents import LIMIT, extract, split
 import retrieval
+import evaluation
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS libraries (
@@ -32,7 +33,7 @@ CREATE TABLE IF NOT EXISTS links (
  options jsonb NOT NULL, chunks jsonb NOT NULL, deleted boolean NOT NULL DEFAULT false,
  PRIMARY KEY(kb,doc), FOREIGN KEY(doc,active) REFERENCES versions(doc,id));
 """
-TABLES = ("libraries", "versions", "links")
+TABLES = ("libraries", "versions", "links", "eval_sets", "eval_runs")
 
 
 def one(db, sql, args):
@@ -148,6 +149,7 @@ class Library:
                     with cluster.connect() as db:
                         db.execute(SCHEMA)
                         db.execute(retrieval.SCHEMA)
+                        db.execute(evaluation.SCHEMA)
                 except Exception:
                     cluster.close()
                     raise
@@ -161,6 +163,8 @@ class Library:
                 raise ValueError("名称或关联已存在，请检查回收站或更换名称") from None
 
     def execute(self, db, root, action, a, selected):
+        if action.startswith("eval"):
+            return evaluation.command(db, root, action, a)
         if action in ("search", "indexState", "indexBatch"):
             return retrieval.handle(db, action, a)
         kb, doc = a.get("kb"), a.get("doc")

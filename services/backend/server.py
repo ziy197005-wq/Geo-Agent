@@ -137,6 +137,11 @@ def create_app(secret):
                     return simulation.command(Path(body["root"]), action, body["args"])
             if simulation.cluster:
                 return {"error":"请先退出模拟案例"}
+            if action.startswith("eval"):
+                reading = action in ("evalLibraries", "evalList", "evalQuestions", "evalDetail")
+                minimum = 1536 if reading and library.cluster else 3072
+                if free_mib() < minimum:
+                    return {"error":f"评估已暂停，请释放内存至 {minimum / 1024:g} GiB 后继续"}
             if action == "close":
                 library.close()
                 return {}

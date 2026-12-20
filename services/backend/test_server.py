@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -13,6 +14,22 @@ import server
 
 
 class Tests(unittest.TestCase):
+    def test_evaluation_pressure(self):
+        library = server.Library()
+        with patch.object(server, "Library", return_value=library):
+            app = server.create_app("test")
+        manage = next(r.endpoint for r in app.routes if r.path == "/library")
+        def send(action):
+            return manage(dict(action=action, args={}, root="."), "Bearer test")
+        with patch.object(server, "free_mib", return_value=2100), patch.object(
+                library, "command", return_value={"done":1}) as command:
+            self.assertIn("error", send("evalList"))
+            library.cluster = object()
+            self.assertEqual(send("evalDetail"), {"done":1})
+            self.assertIn("error", send("evalStep"))
+            self.assertIn("error", send("evalStart"))
+            command.assert_called_once()
+
     def test_low_memory_and_missing_models(self):
         with (patch.object(server, "free_mib", return_value=1800),
               patch.object(server, "postgres", return_value=False),
@@ -88,6 +105,25 @@ class Tests(unittest.TestCase):
                 self.assertEqual(found["hits"][0]["title"], "demo.txt")
                 self.assertEqual(found["hits"][0]["page"], 1)
                 self.assertEqual(request("indexState",kb=kb)["indexed"], 0)
+                live = os.getenv("GEORAG_EVAL_LIVE") == "1"
+                for kind in (["rag", "agent"] if live else ["rag"]):
+                    draft = request("evalDraft", kb=kb, kind=kind)
+                    index = 3 if kind == "agent" else 0
+                    edit = dict(draft["questions"][index], approved=True, index=index)
+                    ds = request("evalFreeze", kb=kb, kind=kind, name="仅测试",
+                                 signature=draft["signature"], reviews=[edit])["id"]
+                    run = request("evalStart", kb=kb, dataset=ds, mode="bm25", k=3,
+                                  rerank=live, limit=3)["id"]
+                    scores = request("evalStep", kb=kb, dataset=ds, run=run, index=0)["scores"]
+                    self.assertIn("sequence" if kind == "agent" else "recall", scores)
+                    self.assertEqual(request("evalList",kb=kb)["runs"][0]["done"], 1)
+                    if live:
+                        print(kind, scores)
+                        # Give the local model time to release memory before starting the next task.
+                        for _ in range(20):
+                            if server.free_mib() >= 3328:
+                                break
+                            time.sleep(1)
             finally:
                 request("close")
             self.assertEqual(str(request("agentList")["libraries"][0]["id"]), kb)
