@@ -14,6 +14,11 @@ function Assert-ResourceBudget {
     }
 }
 if ($env:CONDA_DEFAULT_ENV -ne 'GroRAG') { throw 'Activate GroRAG first' }
+if (!$env:CARGO_TARGET_DIR) {
+    $env:CARGO_TARGET_DIR = Join-Path $PWD 'apps/desktop/src-tauri/target/rc1'
+} elseif (![IO.Path]::IsPathFullyQualified($env:CARGO_TARGET_DIR)) {
+    throw 'CARGO_TARGET_DIR must be absolute'
+}
 Assert-ResourceBudget
 python -I -m unittest discover -s services/backend -v
 python -I packaging/windows/prepare.py
@@ -34,13 +39,18 @@ try {
     cargo build --manifest-path src-tauri/Cargo.toml --release --locked
     Assert-ResourceBudget
     $env:GEORAG_LIBRARY_TEST = '1'
-    $env:GEORAG_TEST_EXE = (Resolve-Path src-tauri/target/release/georag-api.exe).Path
+    $env:GEORAG_TEST_EXE = (Resolve-Path (Join-Path $env:CARGO_TARGET_DIR 'release/georag-api.exe')).Path
+    if ((Get-FileHash $env:GEORAG_TEST_EXE).Hash -ne
+        (Get-FileHash src-tauri/binaries/georag-api-x86_64-pc-windows-msvc.exe).Hash) {
+        throw 'Backend executable mismatch'
+    }
     try {
         python -I -m unittest discover -s ../../services/backend -p test_server.py -v
     } finally {
         Remove-Item Env:GEORAG_TEST_EXE
         Remove-Item Env:GEORAG_LIBRARY_TEST
     }
+    Assert-ResourceBudget
     npm.cmd run tauri -- bundle --bundles nsis
 } finally {
     Pop-Location

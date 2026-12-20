@@ -1,6 +1,6 @@
 {
   "productName": "GeoRAG Desktop",
-  "version": "0.7.0",
+  "version": "1.0.0-rc.1",
   "identifier": "org.georag.desktop",
   "build": {
     "frontendDist": "../dist",

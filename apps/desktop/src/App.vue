@@ -27,6 +27,8 @@ const busy = ref(false)
 const error = ref('')
 const steps = ['环境检查', '数据目录', '完成设置']
 const labels = ['检查本机环境', '选择资料存放位置', '本地工作区']
+const verified = computed(() => !!(config.value?.configured && config.value.valid && status.value))
+const ready = computed(() => verified.value && status.value?.postgres && status.value.heavyAllowed && !busy.value)
 const rows = computed(() => {
   const s = status.value
   if (!s) return []
@@ -37,7 +39,7 @@ const rows = computed(() => {
     ['Ollama', '本地模型服务', s.ollama, s.ollama ? '已连接' : '未连接'],
     ['本地模型', 'Qwen3.5 2B  /  BGE-M3', s.qwen && s.bge,
      !s.ollama ? '待检查' : [s.qwen,s.bge].filter(Boolean).length + ' / 2 已安装'],
-    ['PostgreSQL', '内置知识库数据库', true, '按需启动'],
+    ['PostgreSQL', '内置知识库数据库', s.postgres, s.postgres ? '按需启动' : '未就绪'],
     ['Milvus', '隔离向量服务', s.milvus, s.milvus ? '已连接' : '未连接']
   ] as const
 })
@@ -67,8 +69,10 @@ function choose() {
 function save() {
   run(async () => {
     await invoke('save', {expected: config.value?.path})
-    config.value = await invoke<Settings>('settings')
     step.value = 2
+    status.value = undefined
+    config.value = await invoke<Settings>('settings')
+    status.value = await invoke<Status>('probe')
   })
 }
 function move(index: number) {
@@ -81,7 +85,8 @@ onMounted(() => refresh(true))
 <template>
   <Library v-if="libraryOpen" @exit="libraryOpen=false;refresh()" />
   <Simulation v-else-if="simOpen" @exit="simOpen=false;refresh()"/>
-  <Agent v-else-if="agentOpen" @exit="agentOpen=false;refresh()"/>
+  <Agent v-else-if="agentOpen" :qwen="!!status?.qwen" @exit="agentOpen=false;refresh()"
+    @library="agentOpen=false;libraryOpen=true"/>
   <Evaluation v-else-if="evalOpen" @exit="evalOpen=false;refresh()"/>
   <Research v-else-if="researchOpen" @exit="researchOpen=false;refresh()"/>
   <main v-else>
@@ -107,7 +112,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　0.7.0</small>
+      <small>GeoRAG Desktop　1.0.0-rc.1</small>
     </aside>
     <section>
       <header><h1>{{ labels[step] }}</h1>
@@ -132,10 +137,20 @@ onMounted(() => refresh(true))
             <b :class="{ok:row[2]}">{{ row[3] }}</b>
           </div>
           <p v-if="status && step===0">模型和数据库可稍后连接，不影响数据目录初始化。</p>
-          <p v-if="step===2">打开知识库时启动本机数据库，无需启动 Docker。</p>
+          <template v-if="step===2 && !busy">
+            <p v-if="ready" class="ok">验证通过。点击「完成」进入 Agent 对话检索。{{ status?.qwen ? '' : '当前可用本地关键词检索。' }}</p>
+            <p v-else-if="verified && !status?.postgres">未找到内置数据库组件，请检查安装是否完整。</p>
+            <p v-else-if="verified">可用内存低于 3 GiB，请释放内存后重新检查。</p>
+          </template>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
+      <nav v-if="step===2" aria-label="工作区模块">
+        <ElButton :disabled="busy || !verified" @click="libraryOpen=true">打开知识库</ElButton>
+        <ElButton :disabled="busy || !verified" @click="simOpen=true">模拟案例</ElButton>
+        <ElButton :disabled="busy || !verified" @click="evalOpen=true">评估实验</ElButton>
+        <ElButton :disabled="busy || !verified" @click="researchOpen=true">研究资料</ElButton>
+      </nav>
       <footer>
         <ElButton v-if="step===1" :disabled="busy" @click="move(0)">上一步</ElButton>
         <ElButton v-else :loading="busy" @click="refresh()">重新检查</ElButton>
@@ -143,12 +158,17 @@ onMounted(() => refresh(true))
           {{ config?.configured ? '返回工作区' : '下一步' }}
         </ElButton>
         <ElButton v-if="step===1" type="primary" :loading="busy" @click="save">确认并初始化</ElButton>
-        <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="researchOpen=true">研究资料</ElButton>
-        <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="evalOpen=true">评估实验</ElButton>
-        <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="agentOpen=true">工具助手</ElButton>
-        <ElButton v-if="step===2" :disabled="busy || !config?.valid" @click="simOpen=true">模拟案例</ElButton>
-        <ElButton v-if="step===2" type="primary" :disabled="busy || !config?.valid" @click="libraryOpen=true">打开知识库</ElButton>
+        <ElButton v-if="step===2" type="primary" :disabled="!ready" @click="agentOpen=true">完成</ElButton>
       </footer>
     </section>
   </main>
 </template>
+
+<style scoped>
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+nav .el-button{margin:0;padding-inline:6px}
+section:has(nav){padding-block:24px}
+section:has(nav) .body{margin:14px 0}
+section:has(nav) .row{min-height:clamp(37px,6vh,56px)}
+section:has(nav) .location{padding-block:8px}
+</style>

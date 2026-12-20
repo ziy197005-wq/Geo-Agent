@@ -14,6 +14,15 @@ import server
 
 
 class Tests(unittest.TestCase):
+    def test_bundled_postgres(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            with patch("cluster.binaries", return_value=folder):
+                for exe in ("postgres.exe", "initdb.exe", "pg_ctl.exe"):
+                    self.assertFalse(server.postgres())
+                    (folder/exe).touch()
+                self.assertTrue(server.postgres())
+
     def test_evaluation_pressure(self):
         library = server.Library()
         with patch.object(server, "Library", return_value=library):
@@ -147,7 +156,8 @@ class Tests(unittest.TestCase):
                             time.sleep(1)
             finally:
                 request("close")
-            self.assertEqual(str(request("agentList")["libraries"][0]["id"]), kb)
+            choices = request("agentList")["libraries"]
+            self.assertEqual(choices, [{"id":kb, "name":"模拟测试"}])
             result = request("agentRun", mode="search", kb=kb, query="合成案例")
             self.assertEqual(result["steps"][0]["rows"][0]["title"], "demo.txt")
             self.assertIn("修改备注", result["steps"][0]["rows"][0]["text"])
