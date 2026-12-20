@@ -9,8 +9,24 @@ EDGE = Path(os.environ["ProgramFiles(x86)"])/"Microsoft/Edge/Application/msedge.
 BRIDGE = """
 let saved=false, healthy=true, valid=true, postgres=true, calls=0, probes=0, failure=false;
 const edu=saved==='edu'
+const active=new Set()
+let locationOpened=''
 if(edu){saved=true;postgres=false}
 window.__TAURI_INTERNALS__={invoke:async(cmd,p)=>{
+  if(cmd==='open_location'){locationOpened=p.target;return}
+  if(cmd==='library'&&p.action==='resources')return {memory:4096}
+  if(cmd==='library'&&p.action==='serviceStatus')return {
+    memory:4096,docker:edu,edu,services:Object.fromEntries(['postgres','milvus','attu'].map(key=>
+      [key,{status:active.has(key)?'running':'exited',restart:'no',storage:'',health:'',exitCode:key==='milvus'?134:0}]))
+  }
+  if(cmd==='library'&&p.action==='serviceControl'){
+    const {service,start,confirmed}=p.args
+    if(start)active.add(service)
+    else if(confirmed)active.delete(service)
+    else throw Error('no confirmation')
+    postgres=active.has('postgres')
+    return {running:start}
+  }
   if(cmd==='settings') return {configured:saved,valid,path:'D:/Temporary'};
   if(cmd==='save') {saved=true;return}
   if(cmd==='probe') {
@@ -53,7 +69,24 @@ window.addEventListener('load',async()=>{
    if(saved) {
      if(edu){
        ok(!postgres && !button('完成') && button('启动 PostgreSQL'),'unexpected auto-start')
-       await click('启动 PostgreSQL')
+       await click('服务与存储')
+       await click('刷新状态')
+       ok(!active.size,'implicit start')
+       ok(document.body.innerText.includes('退出码 134'),'nonzero exit')
+       await click('启动 PostgreSQL 和 Milvus')
+       ok(active.size===2 && !active.has('attu'),'pair')
+       await click('启动 Attu')
+       await click('打开 Attu')
+       ok(locationOpened==='attu','attu')
+       await click('停止 Attu')
+       await click('取消')
+       ok(active.has('attu'),'cancel')
+       await click('停止 Attu')
+       await click('确认停止')
+       ok(!active.has('attu'),'stop')
+       await click('备份')
+       ok(locationOpened==='backups','folder')
+       await click('返回设置')
        await click('完成')
      }
      ok(document.querySelector('.agent') && button('打开知识库') && !button('完成'),'existing workspace')
@@ -89,7 +122,7 @@ window.addEventListener('load',async()=>{
    }
    ok(document.querySelectorAll('.turn').length===12,'turn limit')
    ok(document.body.innerText.includes('第 3 页'),'citation')
-   for(const module of ['打开知识库','模拟案例','评估实验','研究资料']){
+   for(const module of ['打开知识库','模拟案例','评估实验','研究资料','服务与存储']){
      await click(module)
      if(module==='打开知识库'){
        await click('检索与问答')

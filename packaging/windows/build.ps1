@@ -15,7 +15,7 @@ function Assert-ResourceBudget {
 }
 if ($env:CONDA_DEFAULT_ENV -ne 'GroRAG') { throw 'Activate GroRAG first' }
 if (!$env:CARGO_TARGET_DIR) {
-    $env:CARGO_TARGET_DIR = Join-Path $PWD 'apps/desktop/src-tauri/target/rc4'
+    $env:CARGO_TARGET_DIR = Join-Path $PWD 'apps/desktop/src-tauri/target/rc5'
 } elseif (![IO.Path]::IsPathFullyQualified($env:CARGO_TARGET_DIR)) {
     throw 'CARGO_TARGET_DIR must be absolute'
 }

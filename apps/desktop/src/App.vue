@@ -7,7 +7,14 @@ import Simulation from './Simulation.vue'
 import Agent from './Agent.vue'
 import Evaluation from './Evaluation.vue'
 import Research from './Research.vue'
-const page = ref<'setup'|'chat'|'library'|'simulation'|'evaluation'|'research'>('setup')
+import Services from './Services.vue'
+const page = ref<'setup'|'chat'|'library'|'simulation'|'evaluation'|'research'|'services'>('setup')
+const fromSetup=ref(false)
+function returnFromServices(available:boolean){
+  if(fromSetup.value||!available) settings()
+  else home()
+  fromSetup.value=false
+}
 const selected = ref('')
 function home(id?:string) {
   if(id) selected.value=id
@@ -95,12 +102,13 @@ onMounted(() => refresh(true))
 </script>
 
 <template>
-  <Agent v-if="page!=='setup'" v-show="page==='chat'" :active="page==='chat'" :qwen="!!status?.qwen"
+  <Agent v-if="page!=='setup'&&!fromSetup" v-show="page==='chat'" :active="page==='chat'" :qwen="!!status?.qwen"
     :selected="selected" @select="selected=$event" @settings="settings" @open="page=$event"/>
   <Library v-if="page==='library'" :selected="selected" @exit="home" />
   <Simulation v-else-if="page==='simulation'" @exit="home()"/>
   <Evaluation v-else-if="page==='evaluation'" @exit="home()"/>
   <Research v-else-if="page==='research'" @exit="home()"/>
+  <Services v-else-if="page==='services'" :path="config?.path||''" :setup="fromSetup" @exit="returnFromServices"/>
   <main v-else-if="page==='setup'">
     <aside>
       <div class="brand">
@@ -124,7 +132,7 @@ onMounted(() => refresh(true))
         <path d="M154 166 V117 H208" stroke="#a8efd7"/>
         <text x="214" y="121" fill="#a8efd7" font-size="12">2,846 m</text>
       </svg>
-      <small>GeoRAG Desktop　1.0.0-rc.4</small>
+      <small>GeoRAG Desktop　1.0.0-rc.5</small>
     </aside>
     <section :class="{verification:step===2}">
       <header><h1>{{ labels[step] }}</h1>
@@ -142,6 +150,7 @@ onMounted(() => refresh(true))
           <div v-if="step===2" class="location">
             <strong>{{ config?.valid ? '数据目录' : '未找到原数据目录，请检查磁盘连接' }}</strong>
             <code>{{ config?.path }}</code>
+            <ElButton v-if="config?.valid" text :disabled="busy" @click="fromSetup=true;page='services'">服务与存储</ElButton>
           </div>
           <div v-if="busy" class="waiting">正在检查本机服务…</div>
           <div v-for="row of rows" :key="row[0]" class="row">

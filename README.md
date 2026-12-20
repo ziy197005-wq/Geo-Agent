@@ -1,10 +1,10 @@
 # GeoRAG Desktop
 
-面向地理信息科学的单机 Windows 桌面应用。1.0.0-rc.4 为内部验收候选版。Agent 对话检索是主工作区，左侧可进入知识库、模拟案例、评估实验和研究资料。
+面向地理信息科学的单机 Windows 桌面应用。1.0.0-rc.5 为内部验收候选版。Agent 对话检索是主工作区，左侧可进入知识库、模拟案例、评估实验和研究资料。
 
 首次验证通过后点击「完成」。已配置且检查通过时直接进入主工作区。参见[教师使用手册](docs/teacher-guide.html)与[数据库和检索验证说明](docs/rc3.md)。
 
-**已迁移到 edu_rag 的工作区**请按 [RC4 部署说明](docs/rc4.md) 手动启动 PostgreSQL。下面有关内置 PostgreSQL 和无需 Docker 的说明仅适用于未迁移工作区。禁止在同一工作区交替使用 RC3 和 RC4。
+**已迁移到 edu_rag 的工作区**请按 [RC5 服务与存储说明](docs/rc5.md) 手动启动 PostgreSQL。部署与备份边界见 [RC4 部署说明](docs/rc4.md)。下面有关内置 PostgreSQL 和无需 Docker 的说明仅适用于未迁移工作区。请勿用 RC3 或更早版本读写已迁移工作区。
 
 工作区 →「研究资料」可直接整理原文。检查本机模型后按条件开放结构化摘要及研究报告。导出前逐条核对证据。开放条件、限制与试用步骤见[第八阶段说明](docs/phase-8.md)。
 
@@ -40,7 +40,7 @@ Set-Location ../..
 ./packaging/windows/build.ps1
 ```
 
-已有 GroRAG 时跳过创建步骤。默认安装包在 apps/desktop/src-tauri/target/rc4/release/bundle/nsis。如指定 CARGO_TARGET_DIR，必须使用绝对路径。首次打包需获取 NSIS 工具。构建产物、运行数据与私密信息不得提交。
+已有 GroRAG 时跳过创建步骤。默认安装包在 apps/desktop/src-tauri/target/rc5/release/bundle/nsis。如指定 CARGO_TARGET_DIR，必须使用绝对路径。首次打包需获取 NSIS 工具。构建产物、运行数据与私密信息不得提交。
 
 ## 协作
 
