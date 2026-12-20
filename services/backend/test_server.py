@@ -17,7 +17,7 @@ class Tests(unittest.TestCase):
     def test_bundled_postgres(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            with patch("cluster.binaries", return_value=folder):
+            with patch("server.edu_root", return_value=None), patch("cluster.binaries", return_value=folder):
                 for exe in ("postgres.exe", "initdb.exe", "pg_ctl.exe"):
                     self.assertFalse(server.postgres())
                     (folder/exe).touch()

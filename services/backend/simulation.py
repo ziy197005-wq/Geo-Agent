@@ -109,9 +109,14 @@ class Simulation:
                 raise ValueError("请重启后切换工作区")
             return
         (folder/"tmp").mkdir(parents=True, exist_ok=True)
-        cluster = Cluster(folder)
+        cluster = Cluster(folder, simulation=True)
         try:
             cluster.start()
+            if cluster.edu is not None:
+                self.password = cluster.edu["sim_writer"]
+                self.reader_password = cluster.edu["sim_reader"]
+                self.cluster = cluster
+                return
             password = secrets.token_hex(32)
             reader = secrets.token_hex(32)
             with cluster.connect() as admin:

@@ -1,3 +1,7 @@
+edu.pg
+*.dpapi
+compose.original
+edu-migration-*/
 # Only source and synthetic fixtures belong in Git
 .env*
 *.pem

@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from cluster import edu_root
 
 EMBED = "bge-m3:latest"
 CHAT = "qwen3.5:2b"
@@ -15,8 +16,33 @@ CONTAINER = "georag-vectors-1"
 PIPE = "npipe:////./pipe/dockerDesktopLinuxEngine"
 
 
+def edu_service(service, start):
+    if service not in ("milvus", "postgres") or not edu_root():
+        raise ValueError("未配置 edu_rag")
+    name = "edu_rag-" + service + "-1"
+    command = [DOCKER, "--host", PIPE]
+    try:
+        subprocess.run([*command, "start" if start else "stop", name],
+                       check=True, timeout=65, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        if start:
+            import time
+            for _ in range(24):
+                state = subprocess.run([*command, "inspect", "--format", "{{.State.Health.Status}}", name],
+                                       capture_output=True, check=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
+                if state.stdout.strip() == b"healthy":
+                    break
+                time.sleep(1)
+            else:
+                raise ValueError("服务尚未就绪，请稍后重新检查")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("请检查 Docker Desktop 和 edu_rag 容器状态") from exc
+    return {"running": start}
+
+
 def vectors_service(start):
     """Manage only the bundled compose project, never start Docker Desktop."""
+    if edu_root():
+        return edu_service("milvus", start)
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     config = base / "infra/compose.yaml"
     command = (["up", "-d", "--pull", "never", "--no-recreate", "--wait", "--wait-timeout", "70"]
@@ -107,7 +133,8 @@ def milvus(route, **params):
     try:
         result = subprocess.run([
             DOCKER, "--host", PIPE, "exec", "-i",
-            CONTAINER, "curl", "-qfsS", "--noproxy", "*", "--max-time", "15",
+            "edu_rag-milvus-1" if edu_root() else CONTAINER,
+            "curl", "-qfsS", "--noproxy", "*", "--max-time", "15",
             "-H", "Content-Type: application/json", "--data-binary", "@-",
             "http://127.0.0.1:19530/v2/vectordb/" + route
         ], input=json.dumps(params).encode(), capture_output=True,
