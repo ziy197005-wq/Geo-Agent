@@ -1,32 +1,58 @@
 # GeoRAG Desktop
 
-面向地理信息科学的单机 Windows 桌面应用。1.0.0-rc.5 为内部验收候选版。Agent 对话检索是主工作区，左侧可进入知识库、模拟案例、评估实验和研究资料。
+面向地理信息科学教学与研究的 Windows 桌面知识库。导入本机文档后，可以在对话里查找原文、核对出处，也可以管理模拟地质灾害案例、评估检索效果和整理研究资料。
 
-首次验证通过后点击「完成」。已配置且检查通过时直接进入主工作区。参见[教师使用手册](docs/teacher-guide.html)与[数据库和检索验证说明](docs/rc3.md)。
+## 如何启动
 
-**已迁移到 edu_rag 的工作区**请按 [RC5 服务与存储说明](docs/rc5.md) 手动启动 PostgreSQL。部署与备份边界见 [RC4 部署说明](docs/rc4.md)。下面有关内置 PostgreSQL 和无需 Docker 的说明仅适用于未迁移工作区。请勿用 RC3 或更早版本读写已迁移工作区。
+当前版本为 **1.0.0-rc.5 测试版**，适用于 Windows x64，需要 Microsoft Edge WebView2 Runtime。GitHub 仓库提供源码，暂未发布可直接安装的程序。
 
-工作区 →「研究资料」可直接整理原文。检查本机模型后按条件开放结构化摘要及研究报告。导出前逐条核对证据。开放条件、限制与试用步骤见[第八阶段说明](docs/phase-8.md)。
+- **已安装**时，从开始菜单打开 **GeoRAG Desktop**。已有工作区验证通过后会直接进入对话页，无需重新初始化。
+- **已有本地安装包**时，确认来源可信后双击以 `x64-setup.exe` 结尾的文件，按向导安装。RC5 尚未数字签名。升级前请先备份资料并退出旧版。
+- **只有源码**时，请按[从源码构建](#从源码构建)生成安装程序。应用代码位于 [develop 分支](https://github.com/ziy197005-wq/Geo-Agent/tree/develop)，默认分支 `main` 目前仅提供项目说明与忽略规则。
 
-工作区 →「评估实验」可生成候选题并人工审核。先以 BM25 运行，再改变 K 比较排名。默认无需模型或 Docker。计分口径、能力初筛与使用限制见[第七阶段说明](docs/phase-7.md)。
+## 第一次使用
 
-工作区默认使用「知识库摘录」。可切换为本机 Qwen 自动规划，或指定工具。默认关键词摘录和「先统计，再列出案例」无需启动 Ollama 或 Docker。语义和混合检索需要 BGE-M3、Milvus 和当前库的完整向量索引。查询范围和备注确认见[第六阶段说明](docs/phase-6.md)。
+1. 启动 **GeoRAG Desktop**。新工作区使用内置 PostgreSQL，首次关键词检索无需 Docker、Ollama 或模型。
+2. 在「环境检查」点击「下一步」，在本机固定磁盘上选择一个独立的空文件夹，点击「确认并初始化」。建议避开同步盘，保留至少 3 GiB 可用内存。
+3. 在「完成设置」等待验证通过，点击「完成」，进入 Agent 对话检索。点击左侧「打开知识库」→「新建知识库」，命名为「课堂练习」。
+4. 把下方虚构记录保存为 UTF-8 编码的 `观测示例.txt`。点击「导入文档」，选择文件，核对切片预览后点击「确认导入」。
 
-在工作区选择「模拟案例」即可管理教学记录。生成新预览需要本机 Ollama 及 qwen3.5:2b，无需 Docker。模拟案例不参加知识库检索或知识库备份，详见[第五阶段说明](docs/phase-5.md)。
+   > 教学模拟数据。甲站连续三天的累计降雨量为 42 毫米，乙站同期为 18 毫米。
 
-## 在 Windows x64 上试用
+5. 点击「返回工作区」，选择「知识库摘录」和「课堂练习」，保持「关键词 · BM25」，输入 **甲站累计降雨量** 并发送。结果中应能找到包含 **42 毫米** 的原文和文档出处。
 
-需要已安装的 WebView2 Runtime。启动 GeoRAG Desktop，检查结果反映当前状态。允许模型或数据库暂时离线。检查不会拉起 Docker、WSL 发行版和 Ollama，不会加载模型。选定本地固定磁盘上的空文件夹，确认后才会建立目录。避免同步盘和源码目录。再次打开时直接显示工作区。
+也可导入 PDF、DOCX 和 Markdown。每次选择一份文件，单文件上限 12 MiB。扫描件需要先提取文字。
 
-用户配置保存在本机应用数据目录下的 org.georag.desktop/data.path。资料根中的 .georag-root 用于识别已初始化目录。找不到原存储时先检查磁盘和权限，请勿直接删除配置。安装包包含独立 PostgreSQL 17，打开知识库时启动，返回环境检查或退出时关闭。无需接入已有数据库。安装包不含模型，依赖 WebView2 预置。无代码签名，仅供内部测试。
+## 按需开启更多功能
 
-选择「打开知识库」→「新建知识库」→「导入文档」，核对切片后选择「确认导入」。请先阅读[第三阶段使用与验收说明](docs/phase-3.md)，尤其是备份账户限制。
+| 想做什么 | 使用方式 |
+| --- | --- |
+| 查找关键词、核对引用 | 选择「知识库摘录」。要限定文档或页码，进入知识库的「检索与问答」。 |
+| 使用语义或混合检索 | 准备 Docker Desktop、Milvus 2.6.6 镜像和本机 Ollama 的 BGE-M3。打开「检索与问答」→「数据库与向量索引」，启动向量服务并构建索引。点击「核对向量条数」，确认与 Milvus 实查值一致后再切换检索方式。 |
+| 自动规划工具、生成模拟案例 | 启动本机 Ollama，准备 `qwen3.5:2b`。模拟资料只用于教学，不能用于灾害预警。 |
+| 评估与研究整理 | 从工作区进入「评估实验」或「研究资料」，审核测试题和引用后再导出。 |
+| 找到数据或备份 | 「服务与存储」可打开资料目录。「打开知识库」→「备份与恢复」可创建备份。备份限原电脑的同一 Windows 账户恢复，不含模型、向量索引或模拟案例。 |
 
-打开「检索与问答」即可使用 BM25。语义或混合检索需先预置 BGE-M3 和 Milvus 2.6.6 并构建向量索引。Qwen 证据筛选为可选功能，详见[第四阶段使用与验收说明](docs/phase-4.md)。
+模型与 Docker 镜像需自行准备，程序不会自动下载。Milvus 和 Attu 停止时可能显示退出码 134 或 137，重新启动后请核对索引条数。
+
+**已迁移到 `edu_rag` 的用户**需先手动打开 Docker Desktop，在第三步或「服务与存储」中启动 PostgreSQL。请勿用 RC3 或更早版本读写已迁移的工作区。详见[部署说明](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc4.md)和[服务与存储指南](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc5.md)。
+
+## 开发与技术文档
+
+[教师手册源码](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/teacher-guide.html) · [项目源码（develop）](https://github.com/ziy197005-wq/Geo-Agent/tree/develop) · [版本记录](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/CHANGELOG.md) · [检索验证](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc3.md) · [评估实验](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/phase-7.md) · [研究资料](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/phase-8.md)
+
+开发使用 `develop`，测试验收使用 `test`，稳定版本使用 `main`。以下构建步骤仅供开发者在 `develop` 源码根目录执行。
 
 ## 从源码构建
 
-使用 Windows 上的 PowerShell 7.3+、MSVC C++ 工具与 Windows SDK、Rust stable MSVC 及 rustfmt、Node 24、Conda。构建阶段访问依赖源，运行时使用本地静态资源。仓库根目录下依次执行
+使用 Windows 上的 Git、PowerShell 7.3+、MSVC C++ 工具与 Windows SDK、Rust stable MSVC 及 rustfmt、Node.js 24、Conda。首次构建需要联网获取依赖和 NSIS 工具。请在已配置 Conda 的 PowerShell 中执行。
+
+```powershell
+git clone --branch develop https://github.com/ziy197005-wq/Geo-Agent.git
+Set-Location Geo-Agent
+```
+
+已有 `develop` 源码时，直接进入仓库根目录。已有 `GroRAG` 环境时跳过第一行。
 
 ```powershell
 conda create -n GroRAG python=3.12
@@ -40,10 +66,8 @@ Set-Location ../..
 ./packaging/windows/build.ps1
 ```
 
-已有 GroRAG 时跳过创建步骤。默认安装包在 apps/desktop/src-tauri/target/rc5/release/bundle/nsis。如指定 CARGO_TARGET_DIR，必须使用绝对路径。首次打包需获取 NSIS 工具。构建产物、运行数据与私密信息不得提交。
+构建成功后，打开 `apps/desktop/src-tauri/target/rc5/release/bundle/nsis/`，双击其中的安装程序，再按上面的「第一次使用」操作。若设置了 `CARGO_TARGET_DIR`，请使用绝对路径，并到该目录下的 `release/bundle/nsis/` 查找。若脚本提示资源不足，请等可用内存达到 3 GiB 且 CPU 负载降至 75% 以下再重试。构建产物、运行数据与私密信息不得提交。
 
 ## 协作
 
-从 develop 创建 feature/*、fix/*、docs/*。测试后检查暂存差异和敏感信息，按 Conventional Commits 提交，推送 GitHub 并经 PR 合入 develop。阶段验收后才允许合入 main 并创建 SemVer 标签。禁止强推和改写历史。推送失败记录原因及未同步范围。暂不配置 Gitee。
-
-详见 [第二阶段验证清单](docs/phase-2.md) 和 [变更记录](CHANGELOG.md)。
+提交前检查差异和敏感信息，使用 Conventional Commits。通过 `develop` → `test` → `main` 的 Pull Request 完成测试与验收，验收通过后再合入稳定版本并按 SemVer 创建正式标签。禁止强推和改写历史。推送失败时记录未同步范围和原因。
