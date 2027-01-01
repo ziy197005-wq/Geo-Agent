@@ -8,7 +8,7 @@
 
 - **已安装**时，从开始菜单打开 **GeoRAG Desktop**。已有工作区验证通过后会直接进入对话页，无需重新初始化。
 - **已有本地安装包**时，确认来源可信后双击以 `x64-setup.exe` 结尾的文件，按向导安装。RC5 尚未数字签名。升级前请先备份资料并退出旧版。
-- **只有源码**时，请按[从源码构建](#从源码构建)生成安装程序。应用代码位于 [develop 分支](https://github.com/ziy197005-wq/Geo-Agent/tree/develop)，默认分支 `main` 目前仅提供项目说明与忽略规则。
+- **只有源码**时，请按[从源码构建](#从源码构建)生成安装程序。[默认分支 main](https://github.com/ziy197005-wq/Geo-Agent/tree/main) 包含桌面端、后端、测试与构建脚本。
 
 ## 第一次使用
 
@@ -35,24 +35,24 @@
 
 模型与 Docker 镜像需自行准备，程序不会自动下载。Milvus 和 Attu 停止时可能显示退出码 134 或 137，重新启动后请核对索引条数。
 
-**已迁移到 `edu_rag` 的用户**需先手动打开 Docker Desktop，在第三步或「服务与存储」中启动 PostgreSQL。请勿用 RC3 或更早版本读写已迁移的工作区。详见[部署说明](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc4.md)和[服务与存储指南](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc5.md)。
+**已迁移到 `edu_rag` 的用户**需先手动打开 Docker Desktop，在第三步或「服务与存储」中启动 PostgreSQL。请勿用 RC3 或更早版本读写已迁移的工作区。详见[部署说明](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/rc4.md)和[服务与存储指南](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/rc5.md)。
 
 ## 开发与技术文档
 
-[教师手册源码](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/teacher-guide.html) · [项目源码（develop）](https://github.com/ziy197005-wq/Geo-Agent/tree/develop) · [版本记录](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/CHANGELOG.md) · [检索验证](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/rc3.md) · [评估实验](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/phase-7.md) · [研究资料](https://github.com/ziy197005-wq/Geo-Agent/blob/develop/docs/phase-8.md)
+[教师手册源码](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/teacher-guide.html) · [项目源码（main）](https://github.com/ziy197005-wq/Geo-Agent/tree/main) · [版本记录](https://github.com/ziy197005-wq/Geo-Agent/blob/main/CHANGELOG.md) · [检索验证](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/rc3.md) · [评估实验](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/phase-7.md) · [研究资料](https://github.com/ziy197005-wq/Geo-Agent/blob/main/docs/phase-8.md)
 
-开发使用 `develop`，测试验收使用 `test`，稳定版本使用 `main`。以下构建步骤仅供开发者在 `develop` 源码根目录执行。
+开发使用 `develop`，测试验收使用 `test`，稳定版本使用 `main`。以下步骤使用 `main` 分支的源码。
 
 ## 从源码构建
 
 使用 Windows 上的 Git、PowerShell 7.3+、MSVC C++ 工具与 Windows SDK、Rust stable MSVC 及 rustfmt、Node.js 24、Conda。首次构建需要联网获取依赖和 NSIS 工具。请在已配置 Conda 的 PowerShell 中执行。
 
 ```powershell
-git clone --branch develop https://github.com/ziy197005-wq/Geo-Agent.git
+git clone --branch main https://github.com/ziy197005-wq/Geo-Agent.git
 Set-Location Geo-Agent
 ```
 
-已有 `develop` 源码时，直接进入仓库根目录。已有 `GroRAG` 环境时跳过第一行。
+已有 `main` 源码时，直接进入仓库根目录。已有 `GroRAG` 环境时跳过第一行。
 
 ```powershell
 conda create -n GroRAG python=3.12
