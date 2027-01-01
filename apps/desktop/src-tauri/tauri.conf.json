@@ -1,0 +1,51 @@
+{
+  "productName": "GeoRAG Desktop",
+  "version": "1.0.0-rc.5",
+  "identifier": "org.georag.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "GeoRAG Desktop",
+        "additionalBrowserArgs": "--disable-background-networking --disable-component-update --disable-sync --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE ipc.localhost, EXCLUDE tauri.localhost\"",
+        "width": 1040,
+        "height": 720,
+        "minWidth": 850,
+        "minHeight": 650
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "resources": {
+      "../node_modules/@embedded-postgres/windows-x64/native/": "postgres/",
+      "../node_modules/@embedded-postgres/windows-x64/LICENSE.md": "postgres/LICENSE.md"
+    },
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/georag-api"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      },
+      "nsis": {
+        "languages": [
+          "SimpChinese"
+        ],
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

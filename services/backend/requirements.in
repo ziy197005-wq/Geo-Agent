@@ -1,0 +1,7 @@
+fastapi>=0.121,<1
+uvicorn>=0.38,<1
+pyinstaller>=6.16,<7
+psycopg[binary]>=3.2,<4
+pypdf>=6,<8
+defusedxml==0.7.1
+langgraph>=1.0.8,<2

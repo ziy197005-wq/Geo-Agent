@@ -1,0 +1,42 @@
+* { box-sizing: border-box }
+:root {
+  font: 15px "Segoe UI","Microsoft YaHei UI",sans-serif;
+  color: #173734;
+  --el-color-primary: #126b5b;
+  --el-color-primary-light-3: #21816e;
+  --el-color-primary-dark-2: #0b5045;
+}
+body, h1, p { margin: 0 }
+main { display:grid; grid-template-columns: 29% 1fr; height:100vh }
+aside { background:#103e3c; color:white; padding:42px 13%; position:relative; overflow:hidden }
+.brand, li, footer, .path { display:flex; align-items:center }
+.brand { font-size:26px; font-weight:650; gap:11px }
+ol { margin:72px 0; padding:0; position:relative; z-index:1 }
+li { gap:15px; color:#acc6c4; height:64px; position:relative }
+li span { display:grid; place-items:center; border-radius:50%; border:1px solid #719590; width:29px; height:29px; font-size:14px }
+li + li:before { content:""; position:absolute; height:35px; width:1px; background:#557c78; left:14px; top:-18px }
+li[aria-current] { color:white; font-weight:600 }
+li[aria-current] span { background:#a5ebcf; color:#133731; border:0 }
+.terrain { position:absolute; bottom:0; left:0; width:100%; max-height:47%; }
+small { position:absolute; bottom:24px; color:#d2e5dd; text-shadow:0 1px 4px #0e3736 }
+section { padding:clamp(26px,6vh,64px) 8% 30px; display:flex; flex-direction:column; min-width:0; overflow:auto }
+h1 { font-size:28px; font-weight:650 }
+h2 { font-size:16px; margin:32px 0 12px }
+p, .waiting { color:#5c716f; font-size:14px; line-height:1.7; margin-top:10px }
+.body { margin:24px 0; flex:1 }
+.row { display:grid; grid-template-columns: 26% 1fr auto; gap:10px; align-items:center; min-height:clamp(43px,7vh,64px); border-bottom:1px solid #e5ecea }
+.row span { color:#566d6a; font-size:14px }
+b { display:flex; align-items:center; gap:8px; color:#706044; font-size:14px; font-weight:500 }
+b:before { content:""; width:7px; height:7px; border-radius:50%; background:#d39a43 }
+.ok { color:#126b5b }
+.ok:before { background:#269478 }
+strong { font-weight:600 }
+.location, .folders, .path { background:#f1f7f5; padding:15px 18px; border-radius:8px; line-height:2 }
+.location strong { margin-right:20px }
+code { overflow-wrap:anywhere; font:14px Consolas,"Microsoft YaHei UI",sans-serif }
+.path, footer { justify-content:space-between; gap:16px }
+footer { flex-wrap:wrap; gap:8px }
+footer .el-button + .el-button { margin-left:0 }
+footer .el-button { min-width:110px; height:42px; border-radius:7px; font-size:15px }
+[role=alert] { color:#a62e23; overflow-wrap:anywhere }
+button:focus-visible { outline:3px solid #479b86; outline-offset:3px }
